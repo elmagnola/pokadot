@@ -1,0 +1,19 @@
+# Oil 6: a dusky slate-violet console. Violet keys under a pale lavender
+# read-out, a soft lilac live rail and a cool periwinkle focus rail.
+
+chassis = "#464b6b"
+chassis_shade = "#2a2d45"
+
+accent_live = "#d8cfe8"
+accent_focus = "#a3b2d6"
+accent_readout = "#ddd6f0"
+
+underglow = "#7c6f9c"
+underglow_core = "#b9aed4"
+
+keycap = "#272744"
+keycap_pressed = "#52528a"   # pressed caps lift toward the violet signal
+
+# state signals
+on = "#b7a8e0"                # active key: border and 14% fill wash
+error = "#b04a55"             # failed press flash, behind light lettering

@@ -1,0 +1,100 @@
+# Arch Linux package for pokadot.
+#
+# The source is a tarball of the checkout produced by packaging/release.sh; it
+# sits next to this file, so `makepkg` works offline. To build:
+#   ./packaging/release.sh --build        # regenerate the tarball, then makepkg
+#   cd packaging && makepkg -si           # just rebuild the current tarball
+#
+# For an AUR / external upload, point `source` at a release URL instead of the
+# local file and run `updpkgsums`:
+#   source=("$url/releases/download/v$pkgver/$pkgname-$pkgver.tar.gz")
+
+pkgname=pokadot
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Self-hosted touchscreen deck for justfile recipes, shell commands, webhooks and OBS"
+arch=(any)
+url="https://example.invalid/pokadot"
+license=(MIT)
+depends=(
+  'python'
+  'python-aiohttp'
+  'just'
+  'android-tools'
+)
+optdepends=(
+  'python-dbus: KDE system tray icon'
+  'python-gobject: KDE system tray icon'
+  'pipewire: sound buttons (pw-play)'
+  'libnotify: desktop notification example (notify-send)'
+  'ydotool: hotkey buttons'
+  'qt6-tools: KDE microphone mute example (qdbus6)'
+)
+install=pokadot.install
+options=(!strip)
+
+source=("${pkgname}-${pkgver}.tar.gz")
+sha256sums=('36251ea1280b58a8f8192f52dfebe886ecf5f7e9a8290b5419782c437e7d3dbf')
+
+package() {
+  local src="${srcdir}/${pkgname}-${pkgver}"
+
+  install -d "${pkgdir}/usr/lib/pokadot"
+  for dir in bin src frontend examples scripts sounds flavor systemd; do
+    cp -r "${src}/${dir}" "${pkgdir}/usr/lib/pokadot/"
+  done
+  find "${pkgdir}/usr/lib/pokadot" -name '__pycache__' -type d -prune -exec rm -rf {} +
+  find "${pkgdir}/usr/lib/pokadot" -name '*.py[co]' -delete
+
+  find "${pkgdir}/usr/lib/pokadot" -type d -exec chmod 755 {} +
+  find "${pkgdir}/usr/lib/pokadot" -type f -exec chmod 644 {} +
+  chmod 755 "${pkgdir}/usr/lib/pokadot/bin/pokadot" "${pkgdir}/usr/lib/pokadot/bin/pokadot-tray"
+  find "${pkgdir}/usr/lib/pokadot/scripts" "${pkgdir}/usr/lib/pokadot/examples/scripts" \
+    -name '*.sh' -exec chmod 755 {} +
+
+  install -d "${pkgdir}/usr/lib/systemd/user"
+  for unit in pokadot.service pokadot-tunnel.service pokadot-tray.service; do
+    sed "s|@REPO_ROOT@|/usr/lib/pokadot|g" "${src}/systemd/${unit}" \
+      > "${pkgdir}/usr/lib/systemd/user/${unit}"
+    chmod 644 "${pkgdir}/usr/lib/systemd/user/${unit}"
+  done
+
+  install -d "${pkgdir}/usr/bin"
+  ln -s /usr/lib/pokadot/bin/pokadot "${pkgdir}/usr/bin/pokadot"
+  ln -s /usr/lib/pokadot/bin/pokadot-tray "${pkgdir}/usr/bin/pokadot-tray"
+
+  install -Dm644 "${src}/frontend/icons/icon-192.png" \
+    "${pkgdir}/usr/share/icons/hicolor/192x192/apps/pokadot.png"
+
+  install -d "${pkgdir}/usr/share/applications"
+  cat > "${pkgdir}/usr/share/applications/pokadot-toggle.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Pokadot Toggle
+Comment=Start or stop the pokadot services (toggles based on current state)
+Exec=/usr/bin/pokadot toggle
+Icon=pokadot
+Keywords=pokadot;streamdeck;panel;start;stop;toggle;
+Categories=Utility;
+StartupNotify=false
+EOF
+  cat > "${pkgdir}/usr/share/applications/pokadot-uninstall.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Pokadot Uninstall
+Comment=Remove the pokadot services and, if you confirm, its config
+Exec=/usr/bin/pokadot uninstall
+Icon=pokadot
+Keywords=pokadot;streamdeck;panel;uninstall;remove;
+Categories=Utility;
+StartupNotify=false
+Terminal=true
+EOF
+  chmod 644 "${pkgdir}/usr/share/applications/"*.desktop
+
+  install -Dm644 "${src}/README.md" "${pkgdir}/usr/share/doc/pokadot/README.md"
+  install -Dm644 "${src}/SECURITY.md" "${pkgdir}/usr/share/doc/pokadot/SECURITY.md"
+  install -Dm644 "${src}/examples/config.toml" "${pkgdir}/usr/share/doc/pokadot/config.toml.example"
+}

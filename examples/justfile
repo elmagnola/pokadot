@@ -1,0 +1,71 @@
+# pokadot recipe file. Copied to <config dir>/justfile by `pokadot init`.
+#
+# Buttons whose action omits `type` (or sets `type = "just"`) run a recipe from
+# this file by name: `action = { recipe = "hello" }`. Edit freely; the next
+# press picks the new definition with no restart. `type = "shell"` buttons keep
+# running inline bash from config.toml instead.
+#
+# State checks can be recipes too: `state = { check = "just", recipe = "..." }`
+# is "on" while the recipe exits 0.
+#
+# Each recipe below just runs the matching bash script in <config dir>/scripts/
+# (copied from examples/scripts/ by `init`). Edit those scripts for the real
+# behaviour; add a new recipe here that points at a new script when you add a
+# button. `just` runs with this file's directory as its working directory, so
+# `scripts/<name>.sh` resolves next to the justfile.
+#
+# A recipe that must print output for a `notice = true` button uses a shebang
+# body: `just --quiet` (what pokadot runs) swallows the output of a linewise
+# recipe, but a shebang recipe is exec'd directly and keeps its stdout.
+
+set shell := ["bash", "-o", "pipefail", "-cu"]
+
+# --- Example demos ----------------------------------------------------------
+# Harmless recipes the shipped config.toml wires up: a greeting, a tracked
+# five-second task, a failure and a few system checks.
+hello:
+  #!/usr/bin/env bash
+  exec scripts/hello.sh
+
+ok:
+  @scripts/ok.sh
+
+live-5s:
+  @scripts/live-5s.sh
+
+fail:
+  @scripts/fail.sh
+
+notify-test:
+  @scripts/notify-test.sh
+
+touch-file:
+  @scripts/touch-file.sh
+
+file-exists:
+  @scripts/file-exists.sh
+
+play-slam:
+  @scripts/play-slam.sh
+
+# --- Phone ADB transport ----------------------------------------------------
+# Alternates the phone between ADB-over-USB and ADB-over-Wi-Fi; the script
+# prints each step for the Settings notice dialog. `phone-adb-wireless` is "on"
+# while the phone answers on a Wi-Fi transport. The Settings page adds a key for
+# this recipe automatically when it exists here.
+phone-adb-mode-toggle:
+  #!/usr/bin/env bash
+  exec scripts/phone-adb-mode-toggle.sh
+
+phone-adb-wireless:
+  @scripts/phone-adb-wireless.sh
+
+# --- Microphone (KDE) -------------------------------------------------------
+# Toggles the default microphone's mute through KDE's global shortcut; needs
+# qt6-tools (qdbus6). `mic-muted` is "on" while muted. Not wired in the shipped
+# config: uncomment the `mic` button there to use it.
+mic-mute:
+  @scripts/mic-mute.sh
+
+mic-muted:
+  @scripts/mic-muted.sh

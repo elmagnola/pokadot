@@ -1,0 +1,256 @@
+# pokadot example config. Copy to ~/.config/pokadot/config.toml (or run `pokadot init`).
+# Everything here is safe to commit to git. Secrets belong in secrets.toml.
+
+[server]
+# Bind address is fixed to 127.0.0.1. The phone reaches it through `adb reverse`.
+port = 8765
+
+[tunnel]
+# When true, scripts/tunnel.sh may launch the deck page on the phone after remapping.
+autolaunch = true
+
+[tray]
+# Show a KDE system tray icon. Requires python-dbus and python-gobject.
+# The icon appears only when this is true; the tray helper itself is started by
+# `pokadot start` / pokadot-tray.service.
+enabled = true
+
+# The look is a theme file, not part of this config: `name` picks
+# <config dir>/themes/<name>.toml, which holds every colour and the flavor-pet
+# placement. Edit it and the deck restyles about a
+# second later. Copy a theme, give it a new name, then point this line at it.
+# `pokadot themes` lists what is installed. Omit [theme] for the shipped look.
+[theme]
+name = "graphite"
+
+# Optional. Remove this section to disable OBS support entirely.
+# No button in this example uses OBS: see docs/config-examples.toml for `obs` action and
+# state examples (ToggleRecord / ToggleStream / scene / mute).
+[integrations.obs]
+host = "127.0.0.1"
+port = 4455
+# password = "${secrets.obs_password}"
+
+[[page]]
+id = "home"
+columns = 4
+rows = 3
+landscape = { columns = 6, rows = 2 }
+
+[[page.button]]
+  id = "mic"
+  label = "Mic"
+  icon = "🎙"
+  # Toggles the default microphone's mute through KDE's global shortcut (component "kmix").
+  # qdbus6 ships with qt6-tools (Plasma 6); the fallback covers Plasma 5's qdbus.
+  action = { type = "shell", run = 'qdbus6 org.kde.kglobalaccel /component/kmix invokeShortcut "mic_mute" || qdbus org.kde.kglobalaccel /component/kmix invokeShortcut "mic_mute"', timeout = 5 }
+  # "on" means muted: pactl answers "yes" while the default source is muted
+  # (needs the PulseAudio-compatible server: PipeWire's pipewire-pulse or PulseAudio).
+  state = { check = "command", run = "pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes", interval = 1 }
+  [page.button.appearance.on]
+  label = "Mic muted"
+  color = "#ff4713"
+
+  # Screen recording through gsr-ui (gpu-screen-recorder-ui). Keep gsr-ui running as a user
+  # service (gsr-ui launch-daemon); gsr-ui-cli talks to it over its socket, so this button works
+  # with the GUI window hidden. The press asks for the opposite of what is actually recording,
+  # so a stale button state can never start a second recording or stop the wrong one.
+  # `gsr-ui-cli status` only reports whether gsr-ui itself is running, so the state check looks
+  # for the gpu-screen-recorder child that gsr-ui spawns while recording: its argv carries
+  # `-o <save dir>/Video_<date>.<ext>`. Replay and stream runs have no `Video_` output and stay
+  # off. The bracket in the pattern stops pgrep from matching this very check command.
+  [[page.button]]
+  id = "gsr-record"
+  label = "Start Recording"
+  icon = "🎥"
+  action = { type = "shell", run = 'if pgrep -af "gpu-screen-record[e]r" | grep -qE -- "-o .*Video_"; then gsr-ui-cli stop-record; else gsr-ui-cli start-record; fi', timeout = 5 }
+  state = { check = "command", run = 'pgrep -af "gpu-screen-record[e]r" | grep -qE -- "-o .*Video_"', interval = 1 }
+  [page.button.appearance.on]
+  label = "STOP Recording"
+  color = "#ff4713"
+
+    # Voice dictation. __voice-copy-to-clipboard.sh toggles a session: the first press
+  # starts recording, the second stops it, transcribes, cleans the text and puts it on the
+  # Wayland clipboard (wl-copy). The script exits as soon as recording has started, so the
+  # press is `mode = "detach"`: the stop press can spend a long time transcribing and a
+  # `wait` press would stall the request.
+  #
+  # Each voice button gets its own STATE_DIR, so the two sessions are independent: one key
+  # never stops the other's recording or delivers to the wrong target. (Without this they
+  # share $XDG_RUNTIME_DIR/dictate and the second press toggles the first one's session.)
+  # `detach` sends the script's stderr to /dev/null, so it is redirected to pokadot.log and
+  # a failure also raises a notification: otherwise a missing transcriber, model or
+  # non-executable script fails completely silently.
+  #
+  # State: "on" while the recorded pid is still writing capture.wav in that dir. The pid
+  # file alone is not enough (stale after a crash, or a recycled pid), hence the cmdline
+  # test. Sessions started outside pokadot still show up here.
+  #
+  # The press runs from the pokadot user unit, which does NOT source .bashrc/.profile: if
+  # the scripts depend on exported variables (TRANSCRIBER, MODEL_PATH, NOTEPATH...), put
+  # them in the unit (`systemctl --user set-environment`) or inline before the script here.
+  # A press that seems to do nothing leaves the reason in
+  # $XDG_RUNTIME_DIR/dictate/<key>/pokadot.log and raises a notification.
+  [[page.button]]
+  id = "dictate-clipboard"
+  label = "Voice > clip"
+  icon = "🎤"
+  state = { check = "command", interval = 1, run = 'd="${XDG_RUNTIME_DIR:-/tmp}/dictate/clipboard"; owner=$(cat "$d/lock.d/owner" 2>/dev/null); [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null && exit 0; pid=$(cat "$d/pid" 2>/dev/null) && grep -qaF -- "$d/capture.wav" "/proc/$pid/cmdline" 2>/dev/null' }
+  [page.button.action]
+  type = "shell"
+  mode = "detach"
+  on_repeat = "ignore"
+  run = '''
+d="${XDG_RUNTIME_DIR:-/tmp}/dictate/clipboard"; mkdir -p "$d"
+STATE_DIR="$d" ~/Scripts/utility/__voice-copy-to-clipboard.sh 2>>"$d/pokadot.log" ||
+  notify-send "pokadot" "Voice > clip failed (log: $d/pokadot.log)"
+'''
+  [page.button.appearance.on]
+  label = "REC > clip"
+  color = "#ff4713"
+
+  # Same toggle, but the transcript is appended to $NOTEPATH (default
+  # ~/Documents/DeepSquonk/Quicknotes/Voicelog.md) instead of the clipboard.
+  [[page.button]]
+  id = "dictate-obsidian"
+  label = "Voice > note"
+  icon = "📝"
+  state = { check = "command", interval = 1, run = 'd="${XDG_RUNTIME_DIR:-/tmp}/dictate/obsidian"; owner=$(cat "$d/lock.d/owner" 2>/dev/null); [ -n "$owner" ] && kill -0 "$owner" 2>/dev/null && exit 0; pid=$(cat "$d/pid" 2>/dev/null) && grep -qaF -- "$d/capture.wav" "/proc/$pid/cmdline" 2>/dev/null' }
+  [page.button.action]
+  type = "shell"
+  mode = "detach"
+  on_repeat = "ignore"
+  run = '''
+d="${XDG_RUNTIME_DIR:-/tmp}/dictate/obsidian"; mkdir -p "$d"
+STATE_DIR="$d" ~/Scripts/utility/__voice-copy-to-obsidian.sh 2>>"$d/pokadot.log" ||
+  notify-send "pokadot" "Voice > note failed (log: $d/pokadot.log)"
+'''
+  [page.button.appearance.on]
+  label = "REC > note"
+  color = "#ffaa00"
+
+  [[page.button]]
+  id = "notify-test"
+  label = "Press for Test Notification"
+  icon = "✉"
+  action = { type = "shell", run = "notify-send pokadot 'Button pressed'", timeout = 5 }
+
+  [[page.button]]
+  id = "temp-file"
+  label = "Press to Create File"
+  icon = "📄"
+  action = { type = "shell", run = "touch /tmp/pokadot-example" }
+  state = { check = "command", run = "test -f /tmp/pokadot-example", interval = 2 }
+  [page.button.appearance.on]
+  label = "File exists"
+  color = "#ffaa00"
+
+  # Keystrokes require ydotool AND a running ydotoold. Layout-dependent: use for hotkeys only.
+  # Arch ships the user unit as `ydotool.service` (package ydotool):
+  #   systemctl --user enable --now ydotool.service
+  # Ctrl+C as an example:
+  # [[page.button]]
+  # id = "ctrl-c"
+  # label = "Ctrl+C"
+  # action = { type = "shell", run = "ydotool key 29:1 46:1 46:0 29:0" }
+
+
+
+  [[page.button]]
+  id = "webhook"
+  label = "Webhook"
+  icon = "🌐"
+  action = { type = "http", method = "POST", url = "http://127.0.0.1:9000/hook", json = { source = "pokadot" }, timeout = 5 }
+
+  [[page.button]]
+  id = "go-sounds"
+  label = "Soundboard >>"
+  icon = "🔊"
+  action = { type = "nav", to = "sounds" }
+
+  # The Settings page is built in (the server appends it, so do not define a
+  # page with id "settings"). Wire your own key to it, or long-press the
+  # printed POKADOT mark on the chassis. The theme picker lives there; the tray
+  # is switched in config.toml, and the units are managed by systemd.
+  [[page.button]]
+  id = "go-settings"
+  label = "Settings"
+  icon = "⚙"
+  action = { type = "nav", to = "settings" }
+
+
+
+[[page]]
+id = "sounds"
+columns = 3
+rows = 3
+
+  [[page.button]]
+  id = "go-home"
+  label = "<< BACK"
+  icon = "📱"
+  action = { type = "nav", to = "home" }
+
+  [[page.button]]
+  id = "sound-slam"
+  label = "SLAM"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/Applications/pokadot/sounds/slam.ogg", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+  [[page.button]]
+  id = "sound-3"
+  label = "Airhorn"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/sounds/airhorn.wav", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+    [[page.button]]
+  id = "sound-4"
+  label = "Airhorn"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/sounds/airhorn.wav", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+    [[page.button]]
+  id = "sound-5"
+  label = "Airhorn"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/sounds/airhorn.wav", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+    [[page.button]]
+  id = "sound-6"
+  label = "Airhorn"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/sounds/airhorn.wav", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+    [[page.button]]
+  id = "sound-7"
+  label = "Airhorn"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/sounds/airhorn.wav", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+    [[page.button]]
+  id = "sound-8"
+  label = "Airhorn"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/sounds/airhorn.wav", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+    [[page.button]]
+  id = "sound-9"
+  label = "Airhorn"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { type = "shell", run = "pw-play ~/sounds/airhorn.wav", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }

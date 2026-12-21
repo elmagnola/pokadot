@@ -1,0 +1,25 @@
+# The shipped pokadot look: a Teenage Engineering EP-133 K.O. II-inspired
+# hardware panel, dialled back. Light grey chassis, charcoal keys, one warm
+# clay signal, muted teal for armed keys and a soft ochre read-out.
+# Every key is optional; delete a line and the matching default in the
+# frontend's theme.css takes over. Colours are hex (#rgb or #rrggbb).
+# Names describe what a colour does, not which hue it is, so a new palette
+# keeps its meaning.
+
+# chassis
+chassis = "#d5d6d8"           # chassis base, also the PWA status bar
+chassis_shade = "#b8babc"     # darker chassis shade at the bottom
+# accents
+accent_live = "#9c4826"       # live ring and top rail
+accent_focus = "#2f6f6b"      # armed/focus ring and bottom rail
+accent_readout = "#e0c48a"    # LCD readout text
+# underglow
+underglow = "#b07a5a"         # kept for theme compatibility; paints nothing
+underglow_core = "#e0c48a"    # kept for theme compatibility; paints nothing
+# keycaps
+keycap = "#1f2124"            # keycap body for buttons without a `color`
+keycap_pressed = "#63483c"    # pressed cap: the clay signal mixed into the cap
+
+# state signals
+on = "#cf8a5f"                # active key: border and 14% fill wash
+error = "#a83c34"             # failed press flash, behind light lettering

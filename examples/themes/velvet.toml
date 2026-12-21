@@ -1,0 +1,21 @@
+# Velvet: plum velvet in low light. Deep plum chassis and keys, a dusty mauve
+# live rail, muted orchid for armed keys and a parchment read-out. It still
+# behaves like hardware -- the contrast is in the palette, not in the layout
+# -- but the room no longer knows it is on.
+
+chassis = "#2a1f2e"
+chassis_shade = "#1a121d"
+
+accent_live = "#b97f96"
+accent_focus = "#9d86c4"
+accent_readout = "#ecdcc6"
+
+underglow = "#7a5a8f"
+underglow_core = "#c9a8c9"
+
+keycap = "#3a2a41"
+keycap_pressed = "#634d70"   # pressed caps lift to muted orchid
+
+# state signals
+on = "#cf8ca8"                # active key: border and 14% fill wash
+error = "#b0454f"             # failed press flash, behind light lettering

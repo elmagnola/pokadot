@@ -1,0 +1,23 @@
+pkgbase = pokadot
+	pkgdesc = Self-hosted touchscreen deck for justfile recipes, shell commands, webhooks and OBS
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://example.invalid/pokadot
+	install = pokadot.install
+	arch = any
+	license = MIT
+	depends = python
+	depends = python-aiohttp
+	depends = just
+	depends = android-tools
+	optdepends = python-dbus: KDE system tray icon
+	optdepends = python-gobject: KDE system tray icon
+	optdepends = pipewire: sound buttons (pw-play)
+	optdepends = libnotify: desktop notification example (notify-send)
+	optdepends = ydotool: hotkey buttons
+	optdepends = qt6-tools: KDE microphone mute example (qdbus6)
+	options = !strip
+	source = pokadot-0.1.0.tar.gz
+	sha256sums = 36251ea1280b58a8f8192f52dfebe886ecf5f7e9a8290b5419782c437e7d3dbf
+
+pkgname = pokadot

@@ -1,0 +1,20 @@
+# Neon Soap: the neon turned down to bath-pastel. Dusk-navy chassis, slate
+# blue keys, a soft rose live rail, sage for armed keys and a warm off-white
+# read-out.
+
+chassis = "#1c2b3a"
+chassis_shade = "#0e1720"
+
+accent_live = "#e3c3c9"      # soft rose live rail
+accent_focus = "#8fbdb0"     # sage focus rail
+accent_readout = "#ece3e0"   # warm off-white LCD text
+
+underglow = "#6b7f95"
+underglow_core = "#c9b6c2"
+
+keycap = "#2a3f52"           # slate blue keys keep their light lettering
+keycap_pressed = "#745d68"   # pressed caps lean to dusty rose
+
+# state signals
+on = "#d99aa8"                # active key: border and 14% fill wash
+error = "#a8444c"             # failed press flash, behind light lettering

@@ -1,0 +1,16 @@
+# Studio: deep ink chassis with a citrus live accent, sea-glass focus and
+# a pale-lime read-out.
+
+chassis = "#17252b"
+chassis_shade = "#0c151b"
+accent_live = "#def58a"
+accent_focus = "#83e4d2"
+accent_readout = "#e6f7b0"
+underglow = "#83e4d2"
+underglow_core = "#e6f7b0"
+keycap = "#26383f"
+keycap_pressed = "#4f6b56"
+
+# state signals
+on = "#def58a"                # active key: border and 14% fill wash
+error = "#bf3a26"             # failed press flash, behind light lettering

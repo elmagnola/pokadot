@@ -1,0 +1,20 @@
+# Sodapop: a soda-fountain pastel rather than a bright pop. Dusty blue
+# chassis, cream keys, a muted raspberry live rail, muted teal for armed keys
+# and a plum-rose read-out printed on the cream glass.
+
+chassis = "#b7c9d6"
+chassis_shade = "#93a9b8"
+
+accent_live = "#8e3a4d"      # muted raspberry live rail
+accent_focus = "#2f6b74"     # muted teal focus rail
+accent_readout = "#7d3149"   # plum-rose LCD text, dark on the cream glass
+
+underglow = "#c98f96"
+underglow_core = "#e6c3c3"
+
+keycap = "#efece0"           # cream keys keep their dark lettering
+keycap_pressed = "#d0a9a2"   # pressed caps warm to dusty rose
+
+# state signals
+on = "#a34a5e"                # active key: border and 14% fill wash
+error = "#9c3b33"             # failed press flash, behind light lettering

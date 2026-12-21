@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Run pokadot from a checkout without installing anything: no pip, no venv.
+#
+# `start`, `stop` and `uninstall` are bash subcommands over the systemd user
+# services (see scripts/lib.sh). Everything else goes to the Python CLI.
+set -euo pipefail
+repo_root="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)"
+export PYTHONPATH="${repo_root}/src${PYTHONPATH:+:${PYTHONPATH}}"
+
+# shellcheck source=../scripts/lib.sh
+# shellcheck disable=SC1091
+source "${repo_root}/scripts/lib.sh"
+
+usage_wrapper() {
+  cat <<'EOF'
+Service subcommands (bash, no Python needed):
+  start        init if needed, then enable and start the user services
+  stop         disable and stop the user services
+  toggle       toggle the user services (start if stopped, stop if running)
+  uninstall    stop, remove the units and launchers, optionally delete the config
+
+Each accepts --config-dir PATH and --help. Everything else is the Python CLI:
+EOF
+}
+
+# Accept --config-dir before the subcommand, exactly like the Python CLI, so
+# `pokadot --config-dir DIR stop` works as well as `pokadot stop --config-dir DIR`.
+config_args=()
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --config-dir)
+      [ "$#" -ge 2 ] || { printf 'error: --config-dir needs a path\n' >&2; exit 1; }
+      config_args=(--config-dir "$2")
+      shift 2
+      ;;
+    --config-dir=*)
+      config_args=(--config-dir "${1#*=}")
+      shift
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+case "${1:-}" in
+  start)
+    pokadot_start "${config_args[@]}" "${@:2}"
+    ;;
+  stop)
+    pokadot_stop "${config_args[@]}" "${@:2}"
+    ;;
+  toggle)
+    pokadot_toggle "${config_args[@]}" "${@:2}"
+    ;;
+  uninstall)
+    pokadot_uninstall "${config_args[@]}" "${@:2}"
+    ;;
+  -h | --help)
+    usage_wrapper
+    exec /usr/bin/python3 -m pokadot.cli "${config_args[@]}" "$@"
+    ;;
+  *)
+    exec /usr/bin/python3 -m pokadot.cli "${config_args[@]}" "$@"
+    ;;
+esac

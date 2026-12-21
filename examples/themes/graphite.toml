@@ -1,0 +1,20 @@
+# Graphite: the middle setting. A dark desk console with graphite keys,
+# mint accents and a cool blue underglow -- more dramatic than porcelain,
+# nothing like as loud as midnight.
+
+chassis = "#22252a"
+chassis_shade = "#14161a"
+
+accent_live = "#43d9a3"
+accent_focus = "#7fb6ff"
+accent_readout = "#c8d4e0"
+
+underglow = "#2f6f8f"
+underglow_core = "#9fd8f0"
+
+keycap = "#2e3238"
+keycap_pressed = "#33604f"   # pressed caps sink to deep mint
+
+# state signals
+on = "#7fb6ff"                # active key: border and 14% fill wash
+error = "#bf3a33"             # failed press flash, behind light lettering

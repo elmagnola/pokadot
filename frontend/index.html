@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#dcdee2">
+  <meta name="color-scheme" content="light">
+  <title>pokadot</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="theme.css">
+</head>
+<body>
+  <main id="deck" aria-live="polite"></main>
+
+  <img id="flavor-pet" class="flavor-pet" alt="" hidden draggable="false">
+
+  <div id="overlay" class="overlay" hidden role="status">
+    <div class="overlay-message" id="overlay-message">disconnected, retrying…</div>
+  </div>
+
+  <div id="boot-error" class="overlay" hidden role="alert">
+    <div class="overlay-message" id="boot-error-message">could not load layout</div>
+  </div>
+
+  <div id="notice" class="notice" hidden>
+    <div class="notice-card" role="dialog" aria-modal="true" aria-labelledby="notice-title"
+         aria-describedby="notice-message">
+      <h2 class="notice-title" id="notice-title">pokadot</h2>
+      <div class="notice-message" id="notice-message"></div>
+      <button class="notice-close" id="notice-close" type="button">Close</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

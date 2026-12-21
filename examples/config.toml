@@ -1,0 +1,264 @@
+# pokadot example config. `pokadot init` copies this to ~/.config/pokadot/config.toml.
+# Everything here is safe to commit to git. Secrets belong in secrets.toml.
+#
+# Buttons run recipes from <config dir>/justfile by default:
+# `action = { recipe = "hello" }` runs that recipe through `just`. The shipped
+# justfile recipes delegate to bash scripts in <config dir>/scripts/, so each
+# one can be read, edited and run on its own. `just` re-reads the justfile on
+# every press: edit it and the next press uses the new definition, no restart.
+#
+# The active buttons below work on a fresh install and touch nothing on the
+# system. Everything from the "Boilerplate" block down is commented out: copy
+# what you need, uncomment it, and run `pokadot validate` to check the file.
+
+[server]
+# The bind address is fixed to 127.0.0.1. The phone reaches it through
+# `adb reverse` over the USB cable (see scripts/tunnel.sh).
+port = 8765
+
+[tunnel]
+# When true, scripts/tunnel.sh opens the deck page on the phone after remapping.
+autolaunch = true
+
+[tray]
+# Show a KDE system tray icon. Needs python-dbus and python-gobject; the tray
+# helper runs either way and hides its icon while this is false.
+enabled = true
+
+[flavor]
+# Optional pet sprite in a bottom corner of the deck. Drop PNG/GIF/WebP files
+# into the folder below and one is picked at random per page load.
+enabled = true
+# Sprite folder, relative to this config dir.
+folder = "flavor"
+# Seconds before crossfading to another random sprite. 0 = one per page load.
+cycle_seconds = 0
+# Height as a percent of the viewport and the pinned edge ("left" or "right").
+portrait = { height_percent = 15, align = "right" }
+landscape = { height_percent = 40, align = "right" }
+# Opacity percentage. 0 keeps the stylesheet default (fully opaque).
+opacity = 80
+
+[theme]
+# Picks <config dir>/themes/<name>.toml, which holds every colour. Copy a theme,
+# rename it, and point this line at it. `pokadot themes` lists what is installed.
+name = "studio"
+
+[keypress-sound]
+# Short clip played on the phone on every press; the PC stays silent. `folder`
+# is a folder of clips relative to this config dir (.ogg .mp3 .m4a .wav .flac)
+# and one is picked at random per press; `volume` is 0 to 1. Delete the section
+# to turn it off.
+enabled = true
+folder = "sounds/keypress"
+volume = 0.6
+
+[haptics]
+# Buzz the phone's motor on the same press. Firefox for Android has no working
+# Vibration API, so the server asks the phone over adb (`cmd vibrator_manager`,
+# Android 12+); Chrome Android vibrates from the page instead. `duration_ms` is
+# 1..1000, `serial` pins one adb device when several are attached, and
+# `bypass_settings` keeps the buzz alive in silent and Do Not Disturb. Both this
+# and [keypress-sound] must be enabled. Delete the section to turn haptics off.
+enabled = true
+duration_ms = 100
+serial = ""
+bypass_settings = true
+
+# Optional OBS integration (obs-websocket v5). Remove the section to disable it.
+# [integrations.obs]
+# host = "127.0.0.1"
+# port = 4455
+# password = "${secrets.obs_password}"      # value lives in secrets.toml
+
+[[page]]
+id = "home"
+columns = 4
+rows = 3
+landscape = { columns = 6, rows = 2 }
+
+  # A recipe action succeeds when the recipe exits 0. `notice = true` shows the
+  # recipe's output in a dialog on the phone (shell and just actions only).
+  [[page.button]]
+  id = "hello"
+  label = "Hello"
+  icon = "👋"
+  action = { recipe = "hello" }
+  notice = true
+
+  # A desktop notification on the PC (notify-send). Needs a notification daemon,
+  # which KDE ships.
+  [[page.button]]
+  id = "notify"
+  label = "Notify"
+  icon = "🔔"
+  action = { recipe = "notify-test", timeout = 5 }
+
+  # `mode = "detach"` returns at once and leaves the command running;
+  # `state = { check = "tracked" }` lights the key while that process is alive.
+  # `on_repeat = "restart"` kills the previous run when the key is pressed again.
+  [[page.button]]
+  id = "run-5s"
+  label = "Run 5s task"
+  icon = "⏳"
+  action = { recipe = "live-5s", mode = "detach", on_repeat = "restart" }
+  state = { check = "tracked" }
+  [page.button.appearance.on]
+  label = "Running"
+  color = "accent_live"
+
+  # A recipe that exits non-zero makes the key flash red for a moment.
+  [[page.button]]
+  id = "fail-demo"
+  label = "Test error"
+  icon = "⚠"
+  action = { recipe = "fail" }
+
+  # A `just` state check: "on" while the `file-exists` recipe exits 0. The
+  # check runs in the background and never blocks the press.
+  [[page.button]]
+  id = "touch-file"
+  label = "Create file"
+  icon = "📄"
+  action = { recipe = "touch-file" }
+  state = { check = "just", recipe = "file-exists", interval = 2 }
+  [page.button.appearance.on]
+  label = "File exists"
+  color = "accent_focus"
+
+  # `type = "http"` succeeds on a 2xx response. This one asks the pokadot
+  # server itself for its status, so it works on a fresh install.
+  [[page.button]]
+  id = "http-demo"
+  label = "HTTP status"
+  icon = "🌐"
+  action = { type = "http", method = "GET", url = "http://127.0.0.1:8765/api/status", timeout = 5 }
+
+  [[page.button]]
+  id = "go-sounds"
+  label = "Soundboard >>"
+  icon = "🔊"
+  action = { type = "nav", to = "sounds" }
+
+  # The Settings, Edit Files and Themes pages are generated by the server (do
+  # not define a page with those ids). Wire your own key to Settings, or
+  # long-press a bottom corner gutter of the deck.
+  [[page.button]]
+  id = "go-settings"
+  label = "Settings"
+  icon = "⚙"
+  action = { type = "nav", to = "settings" }
+
+  # --- Boilerplate: uncomment and edit --------------------------------------
+  #
+  # Inline bash instead of a recipe, for a one-off command:
+  # [[page.button]]
+  # id = "inline-shell"
+  # label = "Inline bash"
+  # action = { type = "shell", run = "notify-send pokadot 'pressed'" }
+  #
+  # A button that can be wired to any page, with an explicit position and span:
+  # [[page.button]]
+  # id = "big-key"
+  # label = "Big key"
+  # icon = "🔲"
+  # pos = [1, 1]
+  # span = [2, 2]
+  # action = { recipe = "hello" }
+  #
+  # Guard a destructive key with press-and-hold (`"hold"`, ~600 ms) or a double
+  # tap (`"double"`):
+  # [[page.button]]
+  # id = "guarded"
+  # label = "Hold to run"
+  # confirm = "hold"
+  # action = { recipe = "hello" }
+  #
+  # A state check on a running process, either by exact name or by pattern:
+  # state = { check = "process", name = "firefox", interval = 2 }
+  # state = { check = "process", pattern = "my-daemon", interval = 2 }
+  #
+  # A state check on a command's exit code:
+  # state = { check = "command", run = "systemctl --user is-active --quiet mydaemon", interval = 2 }
+  #
+  # Keystrokes go through ydotool, which needs `ydotool.service` running and the
+  # user in the `input` group (`systemctl --user enable --now ydotool.service`).
+  # Raw keycodes, layout-dependent: good for hotkeys, not for typing text.
+  # Ctrl+C:
+  # [[page.button]]
+  # id = "ctrl-c"
+  # label = "Ctrl+C"
+  # action = { type = "shell", run = "ydotool key 29:1 46:1 46:0 29:0" }
+  #
+  # A webhook (or any HTTP request): `json` or `body`, optional `headers`.
+  # [[page.button]]
+  # id = "webhook"
+  # label = "Webhook"
+  # action = { type = "http", method = "POST", url = "http://127.0.0.1:9000/hook", json = { source = "pokadot" }, timeout = 5 }
+  #
+  # OBS (needs [integrations.obs] above): one key per obs-websocket v5 request,
+  # with event-driven state so the key lights while OBS is recording/streaming.
+  # [[page.button]]
+  # id = "rec"
+  # label = "Record"
+  # icon = "⏺"
+  # action = { type = "obs", request = "ToggleRecord" }
+  # state = { check = "obs", source = "recording" }
+  # confirm = "hold"
+  # [page.button.appearance.on]
+  # label = "STOP REC"
+  # color = "accent_live"
+  #
+  # [[page.button]]
+  # id = "stream"
+  # label = "Stream"
+  # icon = "📡"
+  # action = { type = "obs", request = "ToggleStream" }
+  # state = { check = "obs", source = "streaming" }
+  #
+  # Scene and input-mute checks: `source = "scene:My Scene"`, `source = "mute:Mic/Aux"`.
+  #
+  # A theme control on your own page: shows the live theme name and lights when
+  # it is active. `to` is a theme name, or "next" / "prev" / "reset".
+  # [[page.button]]
+  # id = "next-theme"
+  # label = "Theme"
+  # action = { type = "preference", set = "theme.name", to = "next" }
+  #
+  # Refuse a press that arrives too soon (`min_interval`, seconds) or answer a
+  # second press with `on_repeat` = "ignore" | "restart" | "parallel".
+  # action = { recipe = "live-5s", mode = "detach", min_interval = 1, on_repeat = "ignore" }
+  #
+  # Microphone mute through KDE's global shortcut (the `mic-mute` recipe, needs
+  # qt6-tools; `on` means muted):
+  # [[page.button]]
+  # id = "mic"
+  # label = "Mic"
+  # icon = "🎙"
+  # action = { recipe = "mic-mute", timeout = 5 }
+  # state = { check = "just", recipe = "mic-muted", interval = 1 }
+  # [page.button.appearance.on]
+  # label = "Mic muted"
+  # color = "accent_live"
+
+[[page]]
+id = "sounds"
+columns = 3
+rows = 3
+
+  [[page.button]]
+  id = "go-home"
+  label = "<< BACK"
+  icon = "↩"
+  action = { type = "nav", to = "home" }
+
+  # Plays <config dir>/sounds/slam.ogg through PipeWire (pw-play). Swap the file
+  # or the recipe's script for your own clip; the `tracked` state lights the key
+  # while the sound is still playing.
+  [[page.button]]
+  id = "sound-slam"
+  label = "Slam"
+  icon = "🔊"
+  color = "#2c2d30"
+  action = { recipe = "play-slam", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }

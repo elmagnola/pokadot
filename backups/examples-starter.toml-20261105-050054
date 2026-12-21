@@ -1,0 +1,40 @@
+[server]
+port = 8765
+
+[tunnel]
+autolaunch = false
+
+[tray]
+enabled = false
+
+[theme]
+name = "studio"
+
+[[page]]
+id = "home"
+columns = 2
+rows = 2
+landscape = { columns = 4, rows = 1 }
+
+[[page.button]]
+id = "hello"
+label = "Hello, Pokadot"
+action = { type = "shell", run = "true" }
+
+[[page.button]]
+id = "preview-live"
+label = "Live for 5s"
+action = { type = "shell", run = "sleep 5", mode = "detach" }
+state = { check = "tracked" }
+[page.button.appearance.on]
+label = "Running"
+
+[[page.button]]
+id = "preview-error"
+label = "Test error"
+action = { type = "shell", run = "false" }
+
+[[page.button]]
+id = "settings-key"
+label = "Settings"
+action = { type = "nav", to = "settings" }

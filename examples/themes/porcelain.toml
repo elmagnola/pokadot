@@ -1,0 +1,21 @@
+# Porcelain: quiet, bright, almost no colour. A clinic wall with warm white
+# keys, a deep jade live signal, cool slate for armed keys and a graphite
+# read-out -- the most restrained theme shipped. It reads as hardware that
+# costs money and says nothing about it.
+
+chassis = "#f0efec"
+chassis_shade = "#dbdad6"
+
+accent_live = "#3f6f68"      # deep jade instead of a hot signal colour
+accent_focus = "#5f7382"     # cool slate for armed keys
+accent_readout = "#4a5560"   # graphite ink, LCD text
+
+underglow = "#c9d2cd"
+underglow_core = "#f2f6f3"
+
+keycap = "#faf9f7"           # pale keys, not black
+keycap_pressed = "#b0bfb8"   # pressed caps cool to pale jade-grey
+
+# state signals
+on = "#2f6b5f"                # active key: border and 14% fill wash
+error = "#9e3a34"             # failed press flash, behind light lettering

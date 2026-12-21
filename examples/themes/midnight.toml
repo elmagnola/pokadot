@@ -1,0 +1,21 @@
+# Midnight: near-black chassis with the pink and cyan rails swapped. The cyan
+# now carries the live signal, pink takes the focus rail, and the blue-to-pale
+# blue underglow is unchanged. Keycaps stay dark for maximum letter contrast.
+
+# chassis
+chassis = "#101318"           # near-black chassis, also the PWA status bar
+chassis_shade = "#070910"     # the darker shade at the bottom
+# accents
+accent_live = "#2ad8c8"       # cyan live ring and top rail
+accent_focus = "#ff3d7f"      # pink armed/focus ring and bottom rail
+accent_readout = "#7fd4ff"    # LCD readout text
+# underglow
+underglow = "#3a4fff"         # kept for theme compatibility; paints nothing
+underglow_core = "#a9b8ff"    # kept for theme compatibility; paints nothing
+# keycaps
+keycap = "#1b2029"
+keycap_pressed = "#7d3050"    # pressed caps sink to deep pink
+
+# state signals
+on = "#2ad8c8"                # active key: border and 14% fill wash
+error = "#cf2f2f"             # failed press flash, behind light lettering

@@ -1,0 +1,20 @@
+# Celestia: deep navy chassis, peach keys, amber live accent and dusty rose
+# focus. The peach keys take dark lettering and the read-out keeps the
+# brightest cream for contrast.
+
+chassis = "#203c56"
+chassis_shade = "#0d2b45"
+
+accent_live = "#ffaa5e"      # amber live rail, strong against the navy
+accent_focus = "#d08159"     # dusty rose focus rail
+accent_readout = "#ffecd6"   # cream LCD text, the brightest value in the palette
+
+underglow = "#d08159"
+underglow_core = "#ffd4a3"
+
+keycap = "#ffd4a3"           # peach keys take dark lettering
+keycap_pressed = "#e0907c"   # pressed caps warm to dusty rose
+
+# state signals
+on = "#1f4c6b"                # active key: border and 14% fill wash
+error = "#b33434"             # failed press flash, behind light lettering

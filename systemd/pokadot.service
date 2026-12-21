@@ -1,0 +1,17 @@
+[Unit]
+Description=pokadot button-panel server
+Documentation=file://@REPO_ROOT@/README.md
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=@REPO_ROOT@/src
+ExecStart=/usr/bin/python3 -m pokadot
+Restart=on-failure
+RestartSec=2
+# The process needs the graphical session environment (WAYLAND_DISPLAY, DISPLAY,
+# XDG_RUNTIME_DIR) that the user manager already provides. Nothing is imported here.
+
+[Install]
+WantedBy=graphical-session.target

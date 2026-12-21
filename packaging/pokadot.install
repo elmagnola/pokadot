@@ -1,0 +1,62 @@
+# pacman install script for pokadot. It only prints instructions; nothing in a
+# user's home directory is touched, because pacman runs this as root and the
+# config, units and services belong to the user who runs `pokadot start`.
+
+_phone_setup() {
+  cat <<'EOF'
+  ADB is installed as a dependency of this package. The phone still needs USB
+  debugging turned on, or the tunnel cannot connect:
+
+    1. On the phone: Settings -> About phone -> tap "Build number" 7 times
+       to unlock Developer options.
+    2. Settings -> System -> Developer options -> turn on "USB debugging".
+    3. Plug the phone in over USB and accept the "Allow USB debugging" prompt
+       (tick "Always allow from this computer").
+    4. Check the PC sees it and it is authorized:
+           adb devices          # the phone must say "device", not "unauthorized"
+EOF
+}
+
+post_install() {
+  echo "==> pokadot installed. Set it up as your normal user (not root):"
+  echo
+  echo "    pokadot start      # creates ~/.config/pokadot and starts the user services"
+  echo "    pokadot validate   # check the config"
+  echo "    pokadot doctor     # check adb, audio, python, tray, tunnel"
+  echo "    pokadot url        # open this in Chrome on the phone, Add to Home screen"
+  echo
+  _phone_setup
+  echo
+  echo "  Config lives in ~/.config/pokadot/config.toml, seeded from the shipped"
+  echo "  example (also at /usr/share/doc/pokadot/config.toml.example). Before"
+  echo "  removing the package, run 'pokadot uninstall' to clean up your user"
+  echo "  services, launchers and (with --purge) the config directory."
+}
+
+post_upgrade() {
+  echo "==> pokadot upgraded. Your config in ~/.config/pokadot/ was not touched."
+  echo
+  echo "    Restart the user services to pick up the new code:"
+  echo "        systemctl --user restart pokadot.service pokadot-tunnel.service pokadot-tray.service"
+  echo "    If the frontend changed, run 'pokadot update-frontend' and fully close"
+  echo "    and reopen the installed PWA."
+  echo
+  _phone_setup
+}
+
+pre_remove() {
+  echo "==> Removing pokadot."
+  echo
+  echo "    Your user data is NOT removed by pacman. If you still have the package"
+  echo "    files, clean up the services, launchers and config first:"
+  echo "        pokadot uninstall           # keeps ~/.config/pokadot"
+  echo "        pokadot uninstall --purge   # also deletes ~/.config/pokadot"
+  echo "    Otherwise, after removal, delete any leftover unit symlinks:"
+  echo "        systemctl --user disable --now pokadot.service pokadot-tunnel.service pokadot-tray.service"
+  echo "        rm -f ~/.config/systemd/user/pokadot{,-tunnel,-tray}.service"
+}
+
+post_remove() {
+  echo "==> pokadot removed. ~/.config/pokadot/ was left in place."
+  echo "    Run 'systemctl --user daemon-reload' if any pokadot unit symlinks remain."
+}

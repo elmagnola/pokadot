@@ -1,0 +1,481 @@
+/* pokadot theme: flat and paint-cheap on purpose. No gradients, no drop
+   shadows, no glass: caps are flat fills separated from the chassis by a
+   1px hairline, and press feedback is a fill change rather than physical
+   travel. Contrast is soft but legible: charcoal caps on light grey, muted
+   accents instead of saturated ones.
+
+   All colours and sizes live here. app.js only sets custom properties
+   (--button-color and the theme palette) and toggles state classes.
+
+   The colour variables marked "theme: <key>" can be overridden from a
+   theme file in themes/ (config.toml picks it with [theme] name). The values
+   below are the shipped defaults and stay authoritative for any key the user
+   does not set. */
+
+:root {
+  --chassis: #dcdee2; /* theme: chassis */
+  --chassis-shade: #cbced4; /* theme: chassis_shade */
+  --keycap: #2b2e35; /* theme: keycap */
+  --border: rgba(24, 26, 30, 0.14);
+  --border-strong: rgba(24, 26, 30, 0.3);
+  /* Keycap lettering is derived from the cap's own lightness (see the
+     luminance rule below), so a pale theme gets dark type and a dark theme
+     gets light type without either declaring it. */
+  --text: #eef0f2;
+  --text-dark: #23262b;
+  --keycap-ink: var(--text);
+  --text-muted: #565a61;
+  --on: #e0512e; /* theme: on (active key border + fill) */
+  --error: #d64545; /* theme: error (failed press flash) */
+
+  --accent-live: #e0512e; /* theme: accent_live (live ring, top rail) */
+  --accent-focus: #2fbfae; /* theme: accent_focus (armed ring, bottom rail) */
+  --accent-readout: #dfa63e; /* theme: accent_readout (LCD text) */
+  --underglow: #e0512e; /* theme: underglow (kept for theme compatibility) */
+  --underglow-core: #ffd9b0; /* theme: underglow_core (kept for compatibility) */
+
+  /* Colour the cap leans toward while pressed (theme: keycap_pressed). */
+  --keycap-pressed: color-mix(in srgb, #ffffff 12%, var(--keycap));
+
+  --radius: 8px;
+  --gap: 10px;
+  --button-padding: 10px;
+  --button-stack-gap: 6px;
+  --button-font-size: clamp(0.82rem, 2.4vmin, 1.05rem);
+  --button-letter-spacing: 0.025em;
+  --icon-size: clamp(1.1rem, 3.8vmin, 1.6rem);
+  --label-line-height: 1.2;
+  --font: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "SF Mono", Monaco, "Cascadia Code", "Roboto Mono", monospace;
+
+  --flavor-pet-height: 15vh;
+  --flavor-pet-margin: 4px;
+
+  --press-duration: 70ms;
+  /* Navigation blink: app.js waits this long before swapping the page, so the
+     two values must stay in step (NAV_FLASH_MS there). */
+  --press-flash-duration: 180ms;
+  --state-duration: 180ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* Fallback only: app.js writes the configured height as an inline property,
+   which wins over this. */
+@media (orientation: landscape) {
+  :root {
+    --flavor-pet-height: 85vh;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--chassis);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+}
+
+/* The two I/O rails: static solid hairlines along the top and bottom. No
+   animation, no glow, no repaints. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  right: 0;
+  left: 0;
+  height: 2px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+body::before {
+  top: 0;
+  background-color: var(--accent-live);
+}
+
+body::after {
+  bottom: 0;
+  background-color: var(--accent-focus);
+}
+
+#deck {
+  position: relative;
+  flex: 1;
+  display: grid;
+  gap: var(--gap);
+  padding: var(--gap);
+  min-height: 0;
+  overflow: hidden;
+  touch-action: manipulation;
+  z-index: 1;
+}
+
+#deck.landscape {
+  grid-auto-flow: row;
+}
+
+/* Flat keycaps: one flat fill, a 1px hairline border, no shadow. State and
+   press feedback are border/fill changes only, so nothing rasterizes on
+   interaction. */
+.deck-button {
+  --button-tint: var(--button-color, var(--keycap));
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--button-stack-gap);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--button-padding);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--button-tint);
+  color: var(--keycap-ink);
+  font-family: var(--font);
+  font-size: var(--button-font-size);
+  font-weight: 650;
+  letter-spacing: var(--button-letter-spacing);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background-color var(--press-duration) var(--ease),
+    border-color var(--state-duration) var(--ease),
+    opacity var(--state-duration) var(--ease);
+}
+
+.deck-button > * {
+  pointer-events: none;
+}
+
+.deck-button.state-on {
+  border-color: var(--on);
+  background-color: color-mix(in srgb, var(--on) 14%, var(--button-tint));
+}
+
+.deck-button.state-off {
+  opacity: 0.96;
+}
+
+.deck-button.state-unknown {
+  opacity: 0.86;
+}
+
+.deck-button.flash-error {
+  background-color: var(--error);
+  color: var(--text);
+  border-color: var(--error);
+}
+
+.deck-button.armed {
+  border-color: var(--accent-focus);
+  background-color: color-mix(in srgb, var(--accent-focus) 14%, var(--button-tint));
+}
+
+.deck-button:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+
+/* The icon is a fixed-size glyph on its own line; the label takes whatever
+   room is left. */
+.deck-button .button-icon {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--icon-size);
+  line-height: 1;
+}
+
+.deck-button .button-icon[hidden] {
+  display: none;
+}
+
+.deck-button .button-icon img,
+.deck-button .button-icon svg {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  object-fit: contain;
+}
+
+.deck-button .button-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  text-align: center;
+  text-align-last: center;
+  font-size: var(--button-font-size);
+  line-height: var(--label-line-height);
+  letter-spacing: var(--button-letter-spacing);
+}
+
+/* A button with an icon gives the label more air; a label-only button reads
+   as a type key, so it gets a little more size and tracking. */
+.deck-button:not(.has-icon) .button-label {
+  font-size: calc(var(--button-font-size) * 1.18);
+  letter-spacing: 0.08em;
+}
+
+/* Lettering follows the cap. app.js measures the cap's own colour and sets
+   .light-cap when it is pale (per button). */
+.deck-button.light-cap {
+  color: var(--text-dark);
+}
+
+/* Press feedback: the fill leans toward the pressed colour. No travel, no
+   shadow change. */
+.deck-button:active,
+.deck-button.pressed {
+  background-color: var(--keycap-pressed);
+}
+
+/* A navigation key leaves the page, so its pressed class is gone before it
+   can be seen. app.js holds the page for the blink instead: the cap leans to
+   the pressed colour and back. */
+.deck-button.press-flash {
+  animation: press-flash var(--press-flash-duration) var(--ease) forwards;
+}
+
+@keyframes press-flash {
+  0% {
+    background-color: var(--button-color, var(--keycap));
+  }
+  40% {
+    background-color: var(--keycap-pressed);
+  }
+  100% {
+    background-color: var(--button-color, var(--keycap));
+  }
+}
+
+.flavor-pet {
+  position: fixed;
+  right: calc(var(--safe-right) + var(--flavor-pet-margin));
+  bottom: calc(var(--safe-bottom) + var(--flavor-pet-margin));
+  height: var(--flavor-pet-height);
+  width: auto;
+  max-width: 60vw;
+  object-fit: contain;
+  object-position: bottom right;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+  z-index: 3;
+  opacity: var(--flavor-pet-opacity, 1);
+  transition: opacity 0.6s ease;
+}
+
+.flavor-pet.flavor-pet-fading {
+  opacity: 0;
+}
+
+.flavor-pet.align-left {
+  right: auto;
+  left: calc(var(--safe-left) + var(--flavor-pet-margin));
+  object-position: bottom left;
+}
+
+.flavor-pet[hidden] {
+  display: none;
+}
+
+/* The disconnect and boot-error panels: soft scrim, one flat card. No
+   backdrop blur; blur forces continuous re-compositing of everything under
+   the panel. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gap);
+  background: rgba(20, 22, 26, 0.6);
+  z-index: 10;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay-message {
+  padding: 12px 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background-color: var(--keycap);
+  color: var(--accent-readout);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* The notice dialog: flat keycap-coloured card with a plain border and an
+   accent rim when the press failed. */
+.notice {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--gap) * 1.5);
+  background: rgba(10, 10, 11, 0.72);
+  z-index: 11;
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.notice-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--button-stack-gap);
+  width: min(94vw, 34rem);
+  max-height: 80vh;
+  padding: var(--button-padding);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background-color: var(--keycap);
+  color: var(--keycap-ink);
+}
+
+.notice.is-error .notice-card {
+  border-color: var(--accent-live);
+}
+
+.notice-title {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: clamp(0.85rem, 3.6vw, 1.05rem);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--accent-readout);
+}
+
+.notice.is-error .notice-title {
+  color: var(--accent-live);
+}
+
+.notice-message {
+  overflow: auto;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: clamp(0.78rem, 3.2vw, 0.95rem);
+  line-height: 1.35;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--keycap-ink);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.notice-close {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--keycap-ink);
+  font-family: var(--mono);
+  font-size: clamp(0.8rem, 3.4vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.notice-close:active {
+  background-color: color-mix(in srgb, var(--keycap-ink) 12%, transparent);
+}
+
+.notice-close:focus-visible {
+  outline: 2px solid var(--accent-focus);
+  outline-offset: 2px;
+}
+
+/* Settings controls: a dashed hairline bezel and a monospace read-out, so a
+   tap that changes the theme can never be mistaken for a tap that runs a
+   command. */
+.control-key {
+  --button-color: color-mix(in srgb, var(--chassis-shade) 82%, var(--keycap));
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+
+.deck-button.control-key .button-label {
+  font-family: var(--mono);
+  font-size: clamp(0.85rem, 2.6vmin, 1.15rem);
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  text-transform: lowercase;
+  opacity: 0.94;
+}
+
+.control-key.is-on {
+  border-color: var(--accent-live);
+}
+
+.control-key.is-on .button-label {
+  color: var(--accent-readout);
+}
+
+/* A key that needs a hold or a double tap says so, so the guard is not a
+   hidden rule. */
+.confirm-badge {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  color: var(--accent-readout);
+  font-family: var(--mono);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

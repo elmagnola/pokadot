@@ -1,0 +1,17 @@
+[Unit]
+Description=pokadot system tray icon
+Documentation=file://@REPO_ROOT@/README.md
+After=graphical-session.target
+PartOf=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=@REPO_ROOT@/src
+ExecStart=/usr/bin/python3 -m pokadot.tray
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

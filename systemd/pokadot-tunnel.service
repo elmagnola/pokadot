@@ -1,0 +1,15 @@
+[Unit]
+Description=pokadot adb reverse tunnel (USB)
+Documentation=file://@REPO_ROOT@/README.md
+After=graphical-session.target network.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+Environment=PYTHONPATH=@REPO_ROOT@/src
+ExecStart=/bin/bash @REPO_ROOT@/scripts/tunnel.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
