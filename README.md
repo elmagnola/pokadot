@@ -5,10 +5,12 @@ Put your phone to work! Pokadot is a self-hosted, Stream Deck-style button panel
 
 ## Quickstart
 `bin/pokadot start` to set up your binary, autostart service and systray icon.
+
 `bin/pokadot uninstall` to remove.
 
 `bin/pokadot --help` for command list.
 
+## Deets
 Supports ADB over USB or wireless. Thin by design; all you need is `python`, `python-aiohttp`, `just` and `adb`. Config lives in `~/.config/pokadot`. Binds to 127.0.0.1, so no rogue actors on your phone can grab ahold of your PC. Should be safe, but use at your own risk. Model-generated security report at `docs/SECURITY.md`
 
 Arch build tools in `packaging/`
