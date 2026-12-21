@@ -1,4 +1,5 @@
 # Pokadot - <1MB Stream Deck 
+![Demo](demo.gif)
 
 Pokadot is a self-hosted, Stream Deck-style button panel for Android phones plugged into Linux PCs. Flexibility of shell scripting on an attractive, push-button interface.
 
