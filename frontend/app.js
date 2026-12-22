@@ -12,7 +12,6 @@ const PAGE_SETTLE_MS = 250;
 const NAV_FLASH_MS = 180;
 const PRESS_REQUEST_TIMEOUT_MS = 30000;
 const OPTIMISTIC_TTL_MS = 5000;
-const KEYPRESS_VOICES_PER_CLIP = 2;
 
 const STORAGE_PAGE_KEY = "pokadot.page";
 
@@ -47,7 +46,7 @@ const state = {
   pressSequence: new Map(),
   pageSettledUntil: 0,
   settings: null,
-  keypressSounds: null,
+  keypressAudio: null,
   keypressSoundSignature: null,
 };
 
@@ -200,16 +199,30 @@ function vibrate(pattern) {
 }
 
 /* The keypress clips play here, on the phone: the server only ships the bytes.
-   Every voice is built and preloaded once, never on the press itself: a press
-   creates no element and never waits on the network, so a tap cannot lose its
-   sound to a fetch or to an unreferenced element being collected mid-play.
-   Each clip keeps KEYPRESS_VOICES_PER_CLIP preloaded elements and cycles
-   through them, so a clip still sounding is overlapped by its twin instead of
-   being cloned. The pool is rebuilt only when the sound config really changes:
-   a layout reload keeps the loaded voices. Every play call is made
-   synchronously inside the pointer/click handler because the browser's
-   autoplay policy only allows it during a user gesture. */
-function applyKeypressSound() {
+   Each clip is fetched once at layout load and decoded into an in-memory
+   AudioBuffer, so a press starts playback from decoded samples: no per-press
+   network wait, no media-element startup cost, and overlapping taps simply get
+   more one-shot sources. The shared AudioContext is created and resumed inside
+   the pointer/click handler because the browser's autoplay policy only allows
+   starting audio during a user gesture. The buffers are rebuilt only when the
+   sound config really changes: a layout reload keeps the decoded clips. */
+let keypressContext = null;
+
+function keypressAudioContext() {
+  if (!keypressContext) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      return null;
+    }
+    keypressContext = new AudioContextClass();
+  }
+  if (keypressContext.state !== "running") {
+    keypressContext.resume().catch(() => {});
+  }
+  return keypressContext;
+}
+
+async function applyKeypressSound() {
   const settings = (state.layout && state.layout.keypress_sound) || {};
   const urls = settings.enabled && Array.isArray(settings.urls) ? settings.urls : [];
   const volume = Number.isFinite(settings.volume) ? settings.volume : 1;
@@ -218,87 +231,46 @@ function applyKeypressSound() {
     return;
   }
   state.keypressSoundSignature = signature;
-  state.keypressSounds = urls.length === 0 ? null : urls.map((url) => {
-    const voices = [];
-    for (let index = 0; index < KEYPRESS_VOICES_PER_CLIP; index += 1) {
-      voices.push(makeKeypressVoice(url, volume));
-    }
-    return { voices, next: 0 };
-  });
-}
-
-function makeKeypressVoice(url, volume) {
-  const voice = new Audio(url);
-  voice.preload = "auto";
-  voice.volume = volume;
-  voice.load();
-  return voice;
+  const context = keypressAudioContext();
+  if (!context) {
+    state.keypressAudio = null;
+    return;
+  }
+  const decoded = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          return null;
+        }
+        return await context.decodeAudioData(await response.arrayBuffer());
+      } catch (error) {
+        /* a broken or missing clip just drops out of the rotation */
+        return null;
+      }
+    })
+  );
+  const buffers = decoded.filter(Boolean);
+  state.keypressAudio = buffers.length === 0 ? null : { buffers, volume };
 }
 
 function playKeypressSound() {
-  const clips = state.keypressSounds;
-  if (!clips) {
+  const audio = state.keypressAudio;
+  if (!audio) {
     return;
   }
-  const clip = clips[Math.floor(Math.random() * clips.length)];
-  const voice = clip.voices[clip.next % clip.voices.length];
-  clip.next += 1;
-  playKeypressVoice(voice);
-}
-
-/* A voice that lost its buffer (screen sleep, tunnel blip, a resource the
-   browser released while the page was hidden) is reloaded rather than left
-   broken for the rest of the session. */
-function playKeypressVoice(voice) {
-  try {
-    if (voice.error || voice.readyState === 0) {
-      voice.load();
-    }
-    voice.currentTime = 0;
-  } catch (error) {
-    /* the clip is best-effort; a blocked play must never break the press */
-  }
-  try {
-    const started = voice.play();
-    if (started && started.catch) {
-      started.catch(() => reloadKeypressVoice(voice));
-    }
-  } catch (error) {
-    /* the clip is best-effort; a blocked play must never break the press */
-  }
-}
-
-function reloadKeypressVoice(voice) {
-  try {
-    if (!voice.paused) {
-      return;
-    }
-    voice.load();
-  } catch (error) {
-    /* best-effort recovery */
-  }
-}
-
-function healKeypressSounds() {
-  const clips = state.keypressSounds;
-  if (!clips) {
+  const context = keypressAudioContext();
+  if (!context) {
     return;
   }
-  clips.forEach((clip) => {
-    clip.voices.forEach((voice) => {
-      if (voice.error || voice.readyState === 0) {
-        reloadKeypressVoice(voice);
-      }
-    });
-  });
-}
-
-function setupKeypressSoundRecovery() {
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      healKeypressSounds();
-    }
-  });
+  const buffer = audio.buffers[Math.floor(Math.random() * audio.buffers.length)];
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  const gain = context.createGain();
+  gain.gain.value = audio.volume;
+  source.connect(gain);
+  gain.connect(context.destination);
+  source.start();
 }
 
 async function fetchJson(path, options) {
@@ -1272,7 +1244,6 @@ async function boot() {
   setupNoticeHandlers();
   registerServiceWorker();
   installSettingsGesture();
-  setupKeypressSoundRecovery();
   loadFlavorPet();
   try {
     await loadLayout();

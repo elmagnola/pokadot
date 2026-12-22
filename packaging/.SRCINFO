@@ -18,6 +18,6 @@ pkgbase = pokadot
 	optdepends = qt6-tools: KDE microphone mute example (qdbus6)
 	options = !strip
 	source = pokadot-0.1.0.tar.gz
-	sha256sums = 36251ea1280b58a8f8192f52dfebe886ecf5f7e9a8290b5419782c437e7d3dbf
+	sha256sums = 3b48c5523aa56ed0a47e8fbadf143bf33df08749c31d62d68ebcc7c2fb64f963
 
 pkgname = pokadot

@@ -34,7 +34,7 @@ install=pokadot.install
 options=(!strip)
 
 source=("${pkgname}-${pkgver}.tar.gz")
-sha256sums=('36251ea1280b58a8f8192f52dfebe886ecf5f7e9a8290b5419782c437e7d3dbf')
+sha256sums=('3b48c5523aa56ed0a47e8fbadf143bf33df08749c31d62d68ebcc7c2fb64f963')
 
 package() {
   local src="${srcdir}/${pkgname}-${pkgver}"
@@ -95,6 +95,6 @@ EOF
   chmod 644 "${pkgdir}/usr/share/applications/"*.desktop
 
   install -Dm644 "${src}/README.md" "${pkgdir}/usr/share/doc/pokadot/README.md"
-  install -Dm644 "${src}/SECURITY.md" "${pkgdir}/usr/share/doc/pokadot/SECURITY.md"
+  install -Dm644 "${src}/docs/SECURITY.md" "${pkgdir}/usr/share/doc/pokadot/SECURITY.md"
   install -Dm644 "${src}/examples/config.toml" "${pkgdir}/usr/share/doc/pokadot/config.toml.example"
 }
