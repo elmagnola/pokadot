@@ -4,7 +4,7 @@
 A self-hosted, Stream Deck style push-button hotkey panel for Android phones plugged into Linux PCs. Wire up shell scripts using `just`, spice it up with kawaii gifs, enjoy thocky keyboard sounds. And do so without spending $100+ on single-purpose hardware.
 
 ## Quickstart
-`./bin/pokadot start` to set up your binary, autostart service and systray icon. Adjust `~/.config/pokadot/config.toml` to build the UI.
+`./bin/pokadot start` to set up your binary, autostart service and systray icon. Adjust `~/.config/pokadot/config.toml` to build the UI, or point and agent to `docs/BUTTONBUILDER.md` and let it build the UI for you.
 
 `./bin/pokadot pair` once to pair Firefox or Chrome on the phone. The cookie lasts a year; after that, plug in and go.
 
@@ -23,8 +23,6 @@ Config lives in `~/.config/pokadot`.
 Binds to 127.0.0.1 and pairs with one browser. Other phone apps, other local users and sandboxed processes can't push your buttons. Model-generated security report at `docs/SECURITY.md`
 
 Full guide in `docs/GUIDE.md`. Arch build tools in `packaging/`
-
-Agent-powered button creator included; just invoke `docs/BUTTONBUILDER.md`
 
 ## Greetz
 Clinks - https://github.com/hunvreus/clackety
