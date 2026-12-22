@@ -1,0 +1,19 @@
+;paint.net Palette File
+;Downloaded from Lospec.com/palette-list
+;Palette Name: Harvest
+;Description: 
+;Colors: 14
+FF954f4d
+FFbe6b50
+FFefb571
+FFd0a654
+FF8f853c
+FF5d523c
+FF403639
+FF3d515b
+FF719193
+FF9db3ac
+FFf7e4cd
+FFa68d8c
+FF80696b
+FF5c4850

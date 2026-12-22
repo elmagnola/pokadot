@@ -1,0 +1,20 @@
+# 70s Zine: newsprint grit. Ink-black chassis, burnt-orange live rail,
+# mustard focus, cream read-out. Keys sit in muted teal-green; pressed
+# caps warm to terracotta. The palette rides that cheap-print energy.
+
+chassis = "#1e1610"
+chassis_shade = "#1f2f49"
+
+accent_live = "#f95142"      # burnt orange live rail
+accent_focus = "#f2bb4e"     # mustard focus rail
+accent_readout = "#f3ede3"   # cream paper read-out
+
+underglow = "#4d7c71"        # muted teal-green underglow
+underglow_core = "#84a3a5"   # pale cyan-green core
+
+keycap = "#405987"           # dusky blue-grey keycaps
+keycap_pressed = "#d3ad8b"   # pressed caps warm to sand
+
+# state signals
+on = "#f2bb4e"                # active key: mustard border and wash
+error = "#f95142"             # failed press flash, burnt orange

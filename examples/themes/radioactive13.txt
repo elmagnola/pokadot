@@ -1,0 +1,18 @@
+;paint.net Palette File
+;Downloaded from Lospec.com/palette-list
+;Palette Name: RADIOACTIVE13
+;Description: This palette is a simple 13 color palette. All the colors are more desaturated and work well together. It's my favorite palette I've made! I'm going to use it for a game!
+;Colors: 13
+FF422c33
+FF73514d
+FFac8a71
+FFdecb9f
+FF52615d
+FF7f8f81
+FFbfc7af
+FFeeecde
+FF2a3a42
+FF4d6476
+FF7895ab
+FFa8cfda
+FF1f1a24

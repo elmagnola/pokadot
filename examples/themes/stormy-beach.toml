@@ -1,0 +1,20 @@
+# Stormy Beach: grey tide. Charcoal chassis, terracotta live rail,
+# slate focus, sand read-out. Keys in warm stone; pressed caps
+# deepen to burnt umber. Wind off the water, no sun.
+
+chassis = "#423734"
+chassis_shade = "#535d69"
+
+accent_live = "#c48a74"      # terracotta live rail
+accent_focus = "#707d80"     # slate focus rail
+accent_readout = "#f9e8ca"   # sand read-out
+
+underglow = "#6e5852"        # warm grey underglow
+underglow_core = "#dcc5a5"   # pale driftwood core
+
+keycap = "#8f9e99"           # warm stone keycaps
+keycap_pressed = "#93695d"   # pressed caps deepen to burnt umber
+
+# state signals
+on = "#8f9e99"                # active key: warm stone border and wash
+error = "#c48a74"             # failed press flash, terracotta

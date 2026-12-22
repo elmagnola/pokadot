@@ -30,3 +30,5 @@ Agent-powered button creator included; just invoke `docs/BUTTONBUILDER.md`
 Clinks - https://github.com/hunvreus/clackety
 
 Thinks - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+
+Blinks - https://lospec.com

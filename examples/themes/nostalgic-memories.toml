@@ -1,0 +1,20 @@
+# Nostalgic Memories: faded photograph. Slate-violet chassis, honey live rail,
+# sage focus, pale cream read-out. Keys in muted blue-grey; pressed caps
+# warm to apricot. A palette remembered, not seen.
+
+chassis = "#4c4961"
+chassis_shade = "#587a6e"
+
+accent_live = "#f2cf9d"      # honey live rail
+accent_focus = "#7a9c6b"     # sage focus rail
+accent_readout = "#dee6c1"   # pale cream read-out
+
+underglow = "#707a8a"        # blue-grey underglow
+underglow_core = "#84a1a0"   # misty teal core
+
+keycap = "#8f5d84"           # muted violet keycaps
+keycap_pressed = "#e6a47e"   # pressed caps warm to apricot
+
+# state signals
+on = "#b4b582"                # active key: olive-gold border and wash
+error = "#d18293"             # failed press flash, dusty rose

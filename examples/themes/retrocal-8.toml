@@ -1,0 +1,20 @@
+# Retrocal 8: vintage calculator. Deep forest chassis, lime live rail,
+# coral focus, buttery read-out. Keys in near-black plum; pressed caps
+# glow amber. Retro-future desk toy energy.
+
+chassis = "#2f142f"
+chassis_shade = "#2a584f"
+
+accent_live = "#74a33f"      # lime live rail
+accent_focus = "#c6505a"     # coral focus rail
+accent_readout = "#fcffc0"   # buttery yellow read-out
+
+underglow = "#6eb8a8"        # mint-teal underglow
+underglow_core = "#ee9c5d"   # amber core
+
+keycap = "#774448"           # deep plum-brown keycaps
+keycap_pressed = "#fcffc0"   # pressed caps flash buttery yellow
+
+# state signals
+on = "#74a33f"                # active key: lime border and wash
+error = "#c6505a"             # failed press flash, coral

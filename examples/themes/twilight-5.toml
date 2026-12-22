@@ -1,0 +1,20 @@
+# Twilight 5: sunset horizon. Slate-blue chassis, coral live rail,
+# steel focus, peach read-out. Keys in near-black; pressed caps sink
+# to plum-rose. The original twilight palette, distilled.
+
+chassis = "#333f58"
+chassis_shade = "#292831"
+
+accent_live = "#ee8695"      # coral live rail
+accent_focus = "#4a7a96"     # steel-blue focus rail
+accent_readout = "#fbbbad"   # peach read-out
+
+underglow = "#4a7a96"        # steel-blue underglow
+underglow_core = "#fbbbad"   # peach core
+
+keycap = "#292831"           # near-black keycaps
+keycap_pressed = "#7a4255"   # pressed caps sink to plum-rose
+
+# state signals
+on = "#6f9dbb"                # active key: pale blue border and wash
+error = "#bd403c"             # failed press flash, deep coral

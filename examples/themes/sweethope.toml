@@ -1,0 +1,20 @@
+# SweetHope: pastel optimism. Slate-blue chassis, peach live rail,
+# mint focus, near-white read-out. Keys in dusty lavender; pressed caps
+# lift to warm sand. Gentle gradients for bright futures.
+
+chassis = "#717fb0"
+chassis_shade = "#615e85"
+
+accent_live = "#ebc3a7"      # peach live rail
+accent_focus = "#a3d1af"     # mint focus rail
+accent_readout = "#e0e0dc"   # near-white read-out
+
+underglow = "#9c8dc2"        # lavender underglow
+underglow_core = "#d9a3cd"   # warm pink core
+
+keycap = "#90b4de"           # pale blue keycaps
+keycap_pressed = "#ebc3a7"   # pressed caps warm to peach
+
+# state signals
+on = "#a3d1af"                # active key: mint border and wash
+error = "#ebc3a7"             # failed press flash, peach

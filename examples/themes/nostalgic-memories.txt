@@ -1,0 +1,17 @@
+;paint.net Palette File
+;Downloaded from Lospec.com/palette-list
+;Palette Name: Nostalgic-Memories
+;Description: a spin-off of Nostalgic-Dreams (another palette of mine) with more shades and new values across all 12 different colors, equipped with Blue/Gray, Red/Yellow and Green shades, reminiscent of some great memories of the past. Not really a sequel to Nostalgic-Dreams, but more so as its own thing. Featured in the 12th of May of 2023 as a limitation for a Pixel Dailies theme (Bun).
+;Colors: 12
+FF4c4961
+FF707a8a
+FF84a1a0
+FF8fbda3
+FFf2cf9d
+FFe6a47e
+FFd18293
+FF8f5d84
+FF587a6e
+FF7a9c6b
+FFb4b582
+FFdee6c1

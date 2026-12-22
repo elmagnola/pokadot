@@ -1,0 +1,20 @@
+# Hydrangea 11: petal-soft console. Deep plum chassis, blush live rail,
+# seafoam focus, pale cream read-out. Keys in muted violet; pressed caps
+# lift to warm sand. A garden palette pressed into hardware.
+
+chassis = "#413652"
+chassis_shade = "#575f7e"
+
+accent_live = "#c090a7"      # blush live rail
+accent_focus = "#90c0a0"     # seafoam focus rail
+accent_readout = "#eae4dd"   # pale cream read-out
+
+underglow = "#6f577e"        # violet underglow
+underglow_core = "#d4beb8"   # warm pink-grey core
+
+keycap = "#62778c"           # slate-blue keycaps
+keycap_pressed = "#c9d4b8"   # pressed caps lift to pale sage
+
+# state signals
+on = "#986f9c"                # active key: muted magenta border and wash
+error = "#c090a7"             # failed press flash, blush

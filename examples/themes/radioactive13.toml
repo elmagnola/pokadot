@@ -1,0 +1,20 @@
+# Radioactive 13: containment vessel. Near-black chassis, sickly amber live rail,
+# muted teal focus, cold cream read-out. Keys in desaturated mauve; pressed caps
+# shift to hazmat yellow. Desaturated danger, quiet alarm.
+
+chassis = "#1f1a24"
+chassis_shade = "#2a3a42"
+
+accent_live = "#decb9f"      # sickly amber live rail
+accent_focus = "#7f8f81"     # muted teal focus rail
+accent_readout = "#eeecde"   # cold cream read-out
+
+underglow = "#4d6476"        # steel blue underglow
+underglow_core = "#a8cfda"   # pale cyan core
+
+keycap = "#422c33"           # desaturated mauve keycaps
+keycap_pressed = "#bfc7af"   # pressed caps shift to hazmat yellow-green
+
+# state signals
+on = "#ac8a71"                # active key: warm sand border and wash
+error = "#73514d"             # failed press flash, dried blood

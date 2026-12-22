@@ -1,0 +1,20 @@
+# Nopal 12: desert modern. Warm greige chassis, coral live rail, olive
+# focus, blush read-out. Keys in stone grey; pressed caps warm to sand.
+# Sun-bleached and grounded.
+
+chassis = "#92929c"
+chassis_shade = "#aba47b"
+
+accent_live = "#f1b4b4"      # coral live rail
+accent_focus = "#cac18a"     # olive focus rail
+accent_readout = "#ffeced"   # blush read-out
+
+underglow = "#a8b5ae"        # muted sage underglow
+underglow_core = "#e4dba0"   # warm straw core
+
+keycap = "#c5cfc4"           # pale stone keycaps
+keycap_pressed = "#fbd4d2"   # pressed caps warm to pink sand
+
+# state signals
+on = "#f1eab6"                # active key: straw border and wash
+error = "#cca3a3"             # failed press flash, muted rose

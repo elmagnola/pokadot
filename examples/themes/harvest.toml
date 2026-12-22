@@ -1,0 +1,20 @@
+# Harvest: late-season warmth. Burnt umber chassis, amber live rail,
+# olive focus, cream read-out. Keys in dark slate; pressed caps glow
+# copper. The palette of grain silos and golden hour.
+
+chassis = "#403639"
+chassis_shade = "#3d515b"
+
+accent_live = "#d0a654"      # amber live rail
+accent_focus = "#8f853c"     # olive focus rail
+accent_readout = "#f7e4cd"   # cream read-out
+
+underglow = "#5d523c"        # dark olive underglow
+underglow_core = "#efb571"   # golden core
+
+keycap = "#5c4850"           # deep mauve-brown keycaps
+keycap_pressed = "#be6b50"   # pressed caps warm to copper
+
+# state signals
+on = "#d0a654"                # active key: amber border and wash
+error = "#954f4d"             # failed press flash, burnt umber

@@ -1,0 +1,20 @@
+# Hidden Library: autumn alcove. Deep aubergine chassis, terracotta live rail,
+# sage focus, parchment read-out. Keys in pine green; pressed caps warm
+# to amber. The palette of well-thumbed pages and quiet afternoons.
+
+chassis = "#100b2a"
+chassis_shade = "#2a213a"
+
+accent_live = "#974133"      # terracotta live rail
+accent_focus = "#65856d"     # sage focus rail
+accent_readout = "#ffe6a9"   # parchment read-out
+
+underglow = "#582d27"        # deep umber underglow
+underglow_core = "#d67654"   # warm clay core
+
+keycap = "#314743"           # pine green keycaps
+keycap_pressed = "#ffb379"   # pressed caps warm to amber
+
+# state signals
+on = "#adca9a"                # active key: sage border and wash
+error = "#974133"             # failed press flash, terracotta

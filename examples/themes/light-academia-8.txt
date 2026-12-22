@@ -1,0 +1,13 @@
+;paint.net Palette File
+;Downloaded from Lospec.com/palette-list
+;Palette Name: Light Academia 8
+;Description: Browns based on the light academia aesthetic
+;Colors: 8
+FF291e16
+FF403531
+FF473c36
+FFd9c1b4
+FFf0e0d6
+FFd9ac84
+FF8c593b
+FF702f3e

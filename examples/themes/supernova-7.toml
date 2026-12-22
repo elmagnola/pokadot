@@ -1,0 +1,20 @@
+# Supernova 7: stellar collapse. Near-black chassis, ember live rail,
+# coral focus, warm gold read-out. Keys in deep burgundy; pressed caps
+# ignite to bright coral. High drama, low light.
+
+chassis = "#1a080e"
+chassis_shade = "#3d203b"
+
+accent_live = "#a75252"      # ember live rail
+accent_focus = "#cf7862"     # coral focus rail
+accent_readout = "#ffce9c"   # warm gold read-out
+
+underglow = "#543246"        # deep plum underglow
+underglow_core = "#773a4d"   # burgundy core
+
+keycap = "#3d203b"           # deep burgundy keycaps
+keycap_pressed = "#cf7862"   # pressed caps ignite to coral
+
+# state signals
+on = "#a75252"                # active key: ember border and wash
+error = "#ffce9c"             # failed press flash, warm gold

@@ -1,0 +1,14 @@
+;paint.net Palette File
+;Downloaded from Lospec.com/palette-list
+;Palette Name: Stormy beach
+;Description: 
+;Colors: 9
+FF423734
+FF6e5852
+FF93695d
+FFc48a74
+FFdcc5a5
+FFf9e8ca
+FF8f9e99
+FF707d80
+FF535d69

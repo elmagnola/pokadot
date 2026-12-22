@@ -1,0 +1,20 @@
+# Light Academia 8: vellum and oak. Dark walnut chassis, ochre live rail,
+# rosewood focus, parchment read-out. Keys in warm grey; pressed caps
+# deepen to burnt sienna. Scholar's desk, quiet afternoon.
+
+chassis = "#291e16"
+chassis_shade = "#403531"
+
+accent_live = "#d9ac84"      # ochre live rail
+accent_focus = "#702f3e"     # rosewood focus rail
+accent_readout = "#f0e0d6"   # parchment read-out
+
+underglow = "#473c36"        # warm grey underglow
+underglow_core = "#d9c1b4"   # pale sandstone core
+
+keycap = "#403531"           # warm grey keycaps
+keycap_pressed = "#8c593b"   # pressed caps deepen to burnt sienna
+
+# state signals
+on = "#d9ac84"                # active key: ochre border and wash
+error = "#702f3e"             # failed press flash, rosewood
