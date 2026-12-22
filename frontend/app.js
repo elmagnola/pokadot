@@ -14,6 +14,7 @@ const PRESS_REQUEST_TIMEOUT_MS = 30000;
 const OPTIMISTIC_TTL_MS = 5000;
 
 const STORAGE_PAGE_KEY = "pokadot.page";
+const UNPAIRED_MESSAGE = "Not paired: run `pokadot pair`";
 
 const THEME_PROPERTIES = {
   chassis: "--chassis",
@@ -46,6 +47,7 @@ const state = {
   pressSequence: new Map(),
   pageSettledUntil: 0,
   settings: null,
+  unpaired: false,
   keypressAudio: null,
   keypressSoundSignature: null,
 };
@@ -69,6 +71,7 @@ const DEFAULT_THEME_COLOR = dom.themeColor ? dom.themeColor.content : "";
 const FLAVOR_CROSSFADE_MS = 600;
 let flavorCycleTimer = null;
 let flavorCycleSeconds = 0;
+let eventSource = null;
 
 async function loadFlavorPet() {
   if (!dom.flavorPet) {
@@ -275,6 +278,14 @@ function playKeypressSound() {
 
 async function fetchJson(path, options) {
   const response = await fetch(path, options);
+  if (response.status === 401) {
+    showUnpaired();
+    throw new Error(`${path} -> 401`);
+  }
+  if (state.unpaired) {
+    state.unpaired = false;
+    showOverlay(false);
+  }
   if (!response.ok) {
     throw new Error(`${path} -> ${response.status}`);
   }
@@ -1069,9 +1080,21 @@ function applyAllStates(states) {
   });
 }
 
+function showUnpaired() {
+  if (state.unpaired) {
+    return;
+  }
+  state.unpaired = true;
+  showOverlay(true, UNPAIRED_MESSAGE);
+}
+
 function showOverlay(visible, message) {
   if (message) {
     dom.overlayMessage.textContent = message;
+  }
+  if (state.unpaired) {
+    dom.overlayMessage.textContent = UNPAIRED_MESSAGE;
+    visible = true;
   }
   dom.overlay.hidden = !visible;
 }
@@ -1118,6 +1141,7 @@ function setupNoticeHandlers() {
 
 function connectEvents() {
   const source = new EventSource("api/events");
+  eventSource = source;
 
   source.addEventListener("snapshot", (event) => {
     const payload = JSON.parse(event.data);
@@ -1152,17 +1176,26 @@ function connectEvents() {
 
   source.onerror = () => {
     showOverlay(true, "disconnected, retrying…");
-    if (source.readyState === EventSource.CLOSED) {
+    if (source.readyState === EventSource.CLOSED && !state.unpaired) {
       setTimeout(connectEvents, RECONNECT_DELAY_MS);
     }
   };
+}
 
+function setupVisibilityHandling() {
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      refreshPageFacts();
-      if (source.readyState === EventSource.CLOSED) {
-        connectEvents();
-      }
+    if (document.visibilityState !== "visible") {
+      return;
+    }
+    refreshPageFacts();
+    if (state.unpaired) {
+      reloadLayout().then(() => {
+        if (!state.unpaired) {
+          connectEvents();
+        }
+      });
+    } else if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+      connectEvents();
     }
   });
 }
@@ -1179,6 +1212,10 @@ async function reloadLayout() {
 }
 
 function reportBootError(error) {
+  if (state.unpaired) {
+    showOverlay(true, UNPAIRED_MESSAGE);
+    return;
+  }
   dom.bootErrorMessage.textContent = `could not load layout (${error.message})`;
   dom.bootError.hidden = false;
 }
@@ -1244,6 +1281,7 @@ async function boot() {
   setupNoticeHandlers();
   registerServiceWorker();
   installSettingsGesture();
+  setupVisibilityHandling();
   loadFlavorPet();
   try {
     await loadLayout();

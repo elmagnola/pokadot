@@ -12,6 +12,7 @@ from pathlib import Path
 from aiohttp import ClientSession, ClientTimeout, web
 
 from .actions import ActionRunner, PressResult
+from .auth import AUTH_COOKIE, COOKIE_MAX_AGE, LOGIN_PATH, load_token, matches
 from .config import (
     ConfigError,
     JUSTFILE_NAME,
@@ -42,8 +43,13 @@ from .model import (
     layout_payload,
     layout_version,
 )
-from .security import json_response, require_json_content_type, security_middleware
-from .server_keys import APP_PORT
+from .security import (
+    json_response,
+    require_json_content_type,
+    security_middleware,
+    unauthorized,
+)
+from .server_keys import APP_PORT, AUTH_TOKEN
 from .settings_page import files_page, settings_page, themes_page
 from .state import StateEngine
 from .static import make_static_routes
@@ -380,6 +386,21 @@ def build_routes(app_instance: App) -> list:
     async def api_layout(request: web.Request) -> web.Response:
         return json_response(layout_payload(app_instance.config))
 
+    async def api_login(request: web.Request) -> web.Response:
+        token = request.app[AUTH_TOKEN]
+        if not matches(request.query.get("token"), token):
+            raise unauthorized()
+        response = web.HTTPSeeOther(location="/", headers={"Cache-Control": "no-store"})
+        response.set_cookie(
+            AUTH_COOKIE,
+            token,
+            max_age=COOKIE_MAX_AGE,
+            httponly=True,
+            samesite="Strict",
+            path="/",
+        )
+        return response
+
     async def api_state(request: web.Request) -> web.Response:
         return json_response(app_instance.state_engine.snapshot())
 
@@ -478,7 +499,8 @@ def build_routes(app_instance: App) -> list:
     )
     routes.extend(
         [
-            web.get("/api/layout", api_layout),
+            web.get(LOGIN_PATH, api_login),
+        web.get("/api/layout", api_layout),
             web.get("/api/state", api_state),
             web.get("/api/events", api_events),
             web.get("/api/status", api_status),
@@ -496,8 +518,10 @@ def create_application(config_dir: Path | None = None, port: int | None = None) 
     if resolved_port is None:
         result = load_config(app_instance.config_dir)
         resolved_port = result.config.port if result.ok and result.config else 8765
+    token = load_token(app_instance.config_dir)
     application = web.Application(middlewares=[security_middleware], client_max_size=64 * 1024)
     application[APP_PORT] = resolved_port
+    application[AUTH_TOKEN] = token
     application[APP_INSTANCE] = app_instance
     application.add_routes(build_routes(app_instance))
     application.on_startup.append(app_instance.on_startup)

@@ -2,7 +2,7 @@
 
 A small Python server sits on your Linux PC. Your phone opens it as a web page over a USB `adb reverse` tunnel, so the deck is always a thumb away and nothing is exposed to the network. Press a button and the PC does the work: plays a sound, runs a recipe from your justfile, toggles OBS, calls a webhook. Buttons can also watch the world back — a process, a command's exit code, OBS's recording flag — and change colour while the thing is live.
 
-No venv, no Docker, no build step. `config.toml` describes the deck; plain HTML/CSS/JS describes how it looks. The server binds `127.0.0.1` only.
+No venv, no Docker, no build step. `config.toml` describes the deck; plain HTML/CSS/JS describes how it looks. The server binds `127.0.0.1` only and pairs one browser with a random token: run `pokadot pair` once after setup, and again after rotating the token. The cookie keeps the deck working across restarts.
 
 ```
 Phone (Chrome PWA) --localhost:8765--> adb reverse (USB) --> PC 127.0.0.1:8765
@@ -18,10 +18,11 @@ Every active button in it works on a fresh install and touches nothing on the sy
 ./bin/pokadot init      # copy the example config, justfile, scripts, themes and frontend
 ./bin/pokadot validate
 ./bin/pokadot start
+./bin/pokadot pair      # pair Firefox or Chrome on the phone over adb
 ```
 
 It ships a greeting that shows its output in a dialog (`notice = true`), a desktop notification,
-a five-second tracked task, an error-feedback demo, a file-exists state check, an HTTP status key,
+a five-second tracked task, an error-feedback demo, a file-exists state check, an HTTP demo key,
 a soundboard page and Settings. Everything else — OBS actions and state, process and command
 checks, inline bash, `ydotool` hotkeys, webhooks, theme controls, hold/double confirm, explicit
 `pos`/`span` — is in the commented **Boilerplate** block at the bottom of that file: uncomment what
@@ -37,6 +38,7 @@ touch workflow.
 Useful desktop commands:
 
 ```bash
+./bin/pokadot pair                 # pair Firefox or Chrome on the phone over adb
 ./bin/pokadot open                 # open the deck in your browser
 ./bin/pokadot logs                 # last 80 journal entries across all three units
 ./bin/pokadot logs -f -n 150       # follow logs
@@ -53,7 +55,8 @@ Logs may contain command stderr; redact them before sharing. To adopt the visual
 `themes/`, `flavor/`, `sounds/`, `justfile`, `scripts/`, `frontend/` and `assets/` — into
 `pokadot-backup-<host>-<timestamp>.tar.gz` in the current directory (pass a path to name it
 yourself). The archive is created with mode 0600 because `secrets.toml` travels inside it in
-plain text; timestamped `frontend.bak-*` copies are left out.
+plain text; timestamped `frontend.bak-*` copies and the pairing `token` are left out. After a
+restore into a fresh config, start the server and run `pokadot pair`.
 
 The archive carries a `pokadot-backup.toml` manifest at its root: format name, version, creation
 time, host, and a sha256 plus size for every file. `./bin/pokadot restore-config FILE` checks that
@@ -105,7 +108,7 @@ cd packaging && makepkg -si      # build and install pokadot-<ver>-<rel>-x86_64.
 
 pokadot start                    # as your normal user: init + enable and start the services
 pokadot doctor
-pokadot url
+pokadot pair                     # pair Firefox or Chrome on the phone over adb
 ```
 
 After editing the program, `./packaging/release.sh` is the only step needed before rebuilding:
@@ -130,7 +133,7 @@ reminder before removal, and `post_upgrade` reminds you to restart the services.
 ./bin/pokadot doctor
 ./bin/pokadot status
 ./bin/pokadot themes
-./bin/pokadot url
+./bin/pokadot pair
 ```
 
 `pokadot --help` lists every subcommand; `start`, `stop`, `toggle` and `uninstall` run in bash and
@@ -151,8 +154,44 @@ ships them in `/usr/lib/systemd/user/` instead, and `init` leaves those alone).
 `init` also checks for `adb`, offers to install `android-tools` with pacman when it is missing, and
 prints the phone's USB-debugging steps plus whether a device is connected and authorized.
 
-`pokadot url` prints `http://localhost:<port>`. Open that in Chrome on the phone and add it to the
-home screen. That is the whole client.
+Pairing is a one-time step, covered in **Pair the phone (first run)** below.
+
+### Pair the phone (first run)
+
+The server creates `~/.config/pokadot/token` on first start. The tunnel still opens
+`http://localhost:<port>` on the phone when you plug it in, but that page has no cookie yet: it says
+"Not paired: run `pokadot pair`". Pair once and it stays paired for a year.
+
+```bash
+./bin/pokadot pair
+```
+
+`pair` sends a one-time login URL over adb, feeding it to `adb shell` over stdin so the token never
+appears in the PC's process list. It tries Firefox for Android first, then Chrome, always naming the
+package explicitly so another app cannot claim the URL. The browser that opens sets an `HttpOnly`,
+`SameSite=Strict` cookie; from then on autolaunch, server restarts and PWA reopens need no further
+handshake. Use the browser's menu → **Add to Home screen** to install it.
+
+To skip the search, pick one:
+
+```bash
+./bin/pokadot pair --browser firefox    # Firefox for Android
+./bin/pokadot pair --browser chrome     # Chrome
+```
+
+`--browser firefox` also tries the F-Droid Firefox build. For any other browser, pass its exact
+package with `--package <package>`. Pair a second browser by running `pair` again with its flag:
+each browser gets its own cookie.
+
+With several phones attached, set `ANDROID_SERIAL` or pass `--serial`. If `pair` says the phone did
+not open the URL, it prints the adb message with the token redacted and the packages it tried; that
+line names the real cause. Check `adb devices` says `device` and that `pokadot-tunnel.service` is
+running. To test a launch without the token, run
+`printf "am start -a android.intent.action.VIEW -d 'http://localhost:<port>/' -p org.mozilla.fenix\n" | adb shell`.
+
+For a desktop browser, run `./bin/pokadot url` and paste the printed URL into that browser once. The
+token lives only in `~/.config/pokadot/token` (mode 0600) and in that URL — never in `config.toml`. To
+rotate, delete the token file, restart the server and pair the browsers again.
 
 `init` (and `pokadot start`) also drops two **KDE application-menu entries** into
 `~/.local/share/applications/`: *Pokadot Toggle* (start or stop the services) and *Pokadot
@@ -462,15 +501,20 @@ The stacking order is:
 
 ## Security
 
-The server runs shell commands, so it is deliberately hard for a browser to reach:
+The server runs shell commands, so access is deliberately restricted:
 
 - it binds **`127.0.0.1` only**; the phone arrives through `adb reverse`, never the LAN
 - requests whose `Host` is not `localhost:<port>` or `127.0.0.1:<port>` get 403 (DNS rebinding)
 - requests with a foreign `Origin` get 403 (CSRF), and POST demands `Content-Type: application/json`
 - the phone only ever sends a **button id**; commands, URLs, headers and secrets never appear in a
   response, an SSE event or a frontend file
-- there is no token, because anything on your PC can already run commands as you. Exposing this
-  beyond loopback would require one first.
+- every `/api/*` route except `/api/login` needs the pairing cookie; static files stay public. A wrong
+  cookie or token gets 401. The token is one random file (`~/.config/pokadot/token`, mode 0600), not
+  an account, and `pokadot pair` keeps it out of the PC's process arguments
+
+This stops other phone apps, other local users and sandboxed processes from pushing buttons. It does
+not stop processes running as you or root, nor another `localhost` page in a paired browser (cookies
+are not port-scoped), and it is not enough for a LAN, VPN or reverse proxy. Keep it on loopback.
 
 ## Host notes
 
@@ -500,6 +544,12 @@ button in the Boilerplate block to use it.
 journalctl --user -u pokadot.service -f
 ```
 
+If the deck says "Not paired: run `pokadot pair`", the API is up but this browser has no cookie:
+run `pokadot pair` (or paste the URL from `pokadot url`), then come back to the page. `pokadot
+status` says "up … but not paired" in the same case. An install whose frontend predates this message
+needs `./bin/pokadot update-frontend` and a full PWA reopen before it can show it. If `pair` itself
+fails, see **Pair the phone (first run)** above.
+
 If the phone says "disconnected, retrying", check that `adb devices` reports `device` (not
 `unauthorized`) and that `pokadot-tunnel.service` is active. The mapping is re-applied after you
 unplug and replug.
@@ -515,8 +565,10 @@ again with `systemctl --user start pokadot-tray.service`.
 
 ## Under the hood
 
-The phone talks to a small JSON API: `/api/layout` for pages and buttons, `/api/state` and
-`/api/events` (SSE) for live state, `/api/press/<id>` to run a button, `/api/preferences` for the current theme, `/api/sound/<name>` for the keypress clip, and `/api/status` for the CLI.
+The phone talks to a small JSON API: `/api/login` sets the pairing cookie, which every other `/api/*`
+route requires. `/api/layout` carries pages and buttons, `/api/state` and `/api/events` (SSE) carry
+live state, `/api/press/<id>` runs a button, `/api/preferences` holds the current theme,
+`/api/sound/<name>` serves the keypress clip, and `/api/status` is for the CLI.
 Commands and secrets never leave the server. An integration implements `start`, `stop`,
 `run_action`, `subscribe_states` (plus optional `refresh` and `status`) in
 `src/pokadot/integrations/base.py` and registers in `App._connect_integrations`; OBS is a full

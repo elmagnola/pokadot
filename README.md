@@ -6,6 +6,8 @@ Put your phone to work! Pokadot is a self-hosted, Stream Deck-style button panel
 ## Quickstart
 `bin/pokadot start` to set up your binary, autostart service and systray icon. Adjust `~/.config/pokadot/config.toml` to build the UI.
 
+`bin/pokadot pair` once to pair Firefox or Chrome on the phone. The cookie lasts a year; after that, plug in and go.
+
 `~/.config/pokadot/justfile` points to your scripts. Stick those `justfile` IDs in `config.toml` and away you go.  
 
 `bin/pokadot uninstall` to remove.
@@ -18,7 +20,7 @@ UI is always hot; reloads automatically.
 Supports ADB over USB or wireless.
 Thin by design; all you need is `python`, `python-aiohttp`, `just` and `adb`.
 Config lives in `~/.config/pokadot`.
-Binds to 127.0.0.1 auth-free; rogue phone actors can't craft shell commands, but they CAN push your buttons. Model-generated security report at `docs/SECURITY.md`
+Binds to 127.0.0.1 and pairs with one browser. Other phone apps, other local users and sandboxed processes can't push your buttons. Model-generated security report at `docs/SECURITY.md`
 
 Full guide in `docs/GUIDE.md`. Arch build tools in `packaging/`
 

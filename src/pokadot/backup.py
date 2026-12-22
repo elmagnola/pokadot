@@ -17,12 +17,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .auth import TOKEN_NAME
+
 MANIFEST_NAME = "pokadot-backup.toml"
 BACKUP_FORMAT = "pokadot-backup"
 BACKUP_VERSION = 1
 SECRETS_NAME = "secrets.toml"
 SKIPPED_PREFIXES = ("frontend.bak-",)
-SKIPPED_NAMES = ("__pycache__",)
+SKIPPED_NAMES = ("__pycache__", TOKEN_NAME)
 SKIPPED_SUFFIXES = (".pyc",)
 HASH_CHUNK_BYTES = 1 << 20
 
@@ -220,7 +222,7 @@ def restore_snapshot(archive_path: Path, config_dir: Path, files: list[str]) -> 
             destination = config_dir / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             destination.write_bytes(handle.read())
-            if relative.as_posix() == SECRETS_NAME:
+            if relative.as_posix() in (SECRETS_NAME, TOKEN_NAME):
                 destination.chmod(0o600)
             restored.append(name)
     return restored

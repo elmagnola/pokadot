@@ -1,4 +1,4 @@
-"""pokadot command line: init, run, url, status, validate, themes, doctor, haptics."""
+"""pokadot command line: init, run, url, pair, status, validate, themes, doctor, haptics."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import argparse
 import asyncio
 import logging
 import os
+import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -17,6 +19,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import __version__
+from .auth import AUTH_COOKIE, TOKEN_NAME, TokenError, load_token, login_url, read_token
 from .config import (
     THEME_FILE_SUFFIX,
     THEME_NAME,
@@ -44,6 +47,20 @@ SYSTEM_UNIT_DIR = Path("/usr/lib/systemd/user")
 SCRIPTS_SOURCE = REPO_ROOT / "scripts"
 DEFAULT_PORT = 8765
 CLI_TIMEOUT_SECONDS = 5.0
+TOKEN_QUERY_RE = re.compile(r"token=[^\s&'\"<>}]+")
+FIREFOX_PACKAGES = (
+    "org.mozilla.fenix",
+    "org.mozilla.fennec_fdroid",
+    "org.mozilla.fenix.beta",
+    "org.mozilla.fenix.nightly",
+    "org.mozilla.firefox",
+    "org.mozilla.fennec",
+)
+BROWSER_PACKAGES = {
+    "auto": FIREFOX_PACKAGES + ("com.android.chrome",),
+    "firefox": FIREFOX_PACKAGES,
+    "chrome": ("com.android.chrome",),
+}
 UNIT_NAMES = ("pokadot.service", "pokadot-tunnel.service", "pokadot-tray.service")
 
 
@@ -244,15 +261,14 @@ def cmd_init(args: argparse.Namespace) -> int:
     except OSError as error:
         print(f"warning: could not write launcher entries: {error}", file=sys.stderr)
 
-    port = _port(config_dir)
     print()
     print("next steps:")
     print(f"  1. edit {config_dir / 'config.toml'} and add secrets to {config_dir / 'secrets.toml'}")
     print(f"     restyle the deck in {themes_dir(config_dir)}/ (pick one with [theme] name)")
     print("  2. pokadot validate")
     print(f"  3. {REPO_ROOT / 'bin' / 'pokadot'} start   # enable and start the services")
-    print(f"  4. pokadot url    # open http://localhost:{port} in Chrome on the phone")
-    print("     (the phone needs USB debugging on and the 'Allow USB debugging' prompt accepted)")
+    print("  4. pokadot pair   # pair the phone's Chrome over adb (needs USB debugging on)")
+    print("     pokadot url    # or open the printed URL in a desktop browser")
     return 0
 
 
@@ -392,15 +408,84 @@ def cmd_haptics(args: argparse.Namespace) -> int:
 
 
 def cmd_url(args: argparse.Namespace) -> int:
-    port = _port(_config_dir(args))
-    url = f"http://localhost:{port}"
-    print(url)
+    config_dir = _config_dir(args)
+    port = _port(config_dir)
+    try:
+        token = load_token(config_dir)
+    except TokenError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    print(login_url(port, token))
+    print()
+    print("Open that URL in the browser you use for the deck: it pairs that browser.")
+    print("For the phone, run 'pokadot pair' to send it to Chrome over adb instead.")
     print()
     print("On the phone:")
     print("  1. connect the phone by USB and authorize USB debugging")
     print("  2. keep the tunnel running: systemctl --user start pokadot-tunnel.service")
-    print("  3. open the URL above in Chrome")
+    print("  3. open the URL above in that browser")
     print("  4. menu -> 'Add to Home screen' to install it as an app")
+    return 0
+
+
+def _redact_token(text: str, token: str) -> str:
+    return TOKEN_QUERY_RE.sub("token=<token>", text.replace(token, "<token>"))
+
+
+def _run_adb_shell(adb: str, serial: str | None, command: str) -> tuple[int, str]:
+    argv = [adb]
+    if serial:
+        argv += ["-s", serial]
+    argv.append("shell")
+    completed = subprocess.run(
+        argv,
+        input=command,
+        text=True,
+        capture_output=True,
+        timeout=CLI_TIMEOUT_SECONDS,
+        check=False,
+    )
+    return completed.returncode, completed.stdout + completed.stderr
+
+
+def cmd_pair(args: argparse.Namespace) -> int:
+    config_dir = _config_dir(args)
+    port = _port(config_dir)
+    try:
+        token = load_token(config_dir)
+    except TokenError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    adb = shutil.which("adb")
+    if adb is None:
+        print("error: adb not found; install it with: pacman -S android-tools", file=sys.stderr)
+        return 1
+    serial = args.serial or os.environ.get("ANDROID_SERIAL")
+    packages = (args.package,) if args.package else BROWSER_PACKAGES[args.browser]
+    url = shlex.quote(login_url(port, token))
+    exit_code = 0
+    failures: list[str] = []
+    chosen = None
+    for package in packages:
+        command = f"am start -a android.intent.action.VIEW -d {url} -p {shlex.quote(package)}\n"
+        try:
+            exit_code, output = _run_adb_shell(adb, serial, command)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"error: could not reach adb: {error}", file=sys.stderr)
+            return 1
+        if exit_code == 0 and "Error:" not in output:
+            chosen = package
+            break
+        failures.append(f"{package}: {_redact_token(output.strip(), token)}")
+    if chosen is None:
+        print(f"error: the phone did not open the deck URL (adb exit {exit_code})", file=sys.stderr)
+        for failure in failures:
+            print(f"  {failure}", file=sys.stderr)
+        print("  find browsers: adb shell pm list packages | grep -iE 'firefox|fenix|fennec|chrome|browser'", file=sys.stderr)
+        print("  or pass --package with that exact package name", file=sys.stderr)
+        print("  check 'adb devices' and USB debugging; ANDROID_SERIAL if several phones", file=sys.stderr)
+        return 1
+    print(f"paired: {chosen} opened http://localhost:{port} on the phone")
     return 0
 
 
@@ -421,23 +506,37 @@ def _adb_reverse_list(port: int) -> bool:
     return f"tcp:{port}" in completed.stdout
 
 
-async def _fetch_status(port: int) -> dict | None:
+async def _fetch_status(port: int, token: str | None) -> tuple[int, dict | None]:
     from aiohttp import ClientSession, ClientTimeout
 
+    cookies = {AUTH_COOKIE: token} if token else {}
     try:
         async with ClientSession(timeout=ClientTimeout(total=CLI_TIMEOUT_SECONDS)) as session:
-            async with session.get(f"http://127.0.0.1:{port}/api/status", headers={"Host": f"127.0.0.1:{port}"}) as response:
+            async with session.get(
+                f"http://127.0.0.1:{port}/api/status",
+                headers={"Host": f"127.0.0.1:{port}"},
+                cookies=cookies,
+            ) as response:
                 if response.status != 200:
-                    return None
-                return await response.json()
+                    return response.status, None
+                return response.status, await response.json()
     except Exception:  # noqa: BLE001
-        return None
+        return 0, None
 
 
 def cmd_status(args: argparse.Namespace) -> int:
-    port = _port(_config_dir(args))
-    payload = asyncio.run(_fetch_status(port))
-    if payload is None:
+    config_dir = _config_dir(args)
+    port = _port(config_dir)
+    try:
+        token = read_token(config_dir)
+    except TokenError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    status, payload = asyncio.run(_fetch_status(port, token))
+    if status == 401:
+        print(f"server: up on http://127.0.0.1:{port}, but not paired")
+        print("  pair the browser with: pokadot pair  (or open the URL from: pokadot url)")
+    elif payload is None:
         print(f"server: down (no response on http://127.0.0.1:{port})")
         print("  start it with: systemctl --user start pokadot.service")
     else:
@@ -452,7 +551,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(f"tunnel: {'mapping present' if tunnel else 'no mapping'} (adb reverse tcp:{port} tcp:{port})")
         if not tunnel:
             print("  start it with: systemctl --user start pokadot-tunnel.service")
-    _print_frontend_status(_config_dir(args))
+    _print_frontend_status(config_dir)
     return 0 if payload is not None else 1
 
 
@@ -490,6 +589,7 @@ def cmd_backup_config(args: argparse.Namespace) -> int:
     print(f"saved {snapshot.destination} ({len(snapshot.files)} file(s), {snapshot.size // 1024} KiB)")
     if snapshot.includes_secrets:
         print("  note: it contains secrets.toml in plain text; keep the archive private (mode 0600)")
+    print("  the pairing token is left out; after restoring into a fresh config, run: pokadot pair")
     return 0
 
 
@@ -530,6 +630,8 @@ def cmd_restore_config(args: argparse.Namespace) -> int:
     print(f"restored {len(restored)} file(s) into {config_dir}{source}{stamp}")
     if verification.includes_secrets:
         print("  secrets.toml was restored with mode 0600")
+    if TOKEN_NAME in verification.files:
+        print(f"  an old token file was restored with mode 0600; delete {config_dir / TOKEN_NAME} to rotate it")
     print("next: pokadot validate")
     return 0
 
@@ -619,8 +721,23 @@ def build_parser() -> argparse.ArgumentParser:
     haptics.add_argument("--duration", type=int, help="override duration_ms for this test (1..1000)")
     haptics.set_defaults(func=cmd_haptics)
 
-    url = subparsers.add_parser("url", parents=[common], help="print the URL to open on the phone")
+    url = subparsers.add_parser(
+        "url", parents=[common], help="print the pairing URL to open in the deck browser"
+    )
     url.set_defaults(func=cmd_url)
+
+    pair = subparsers.add_parser(
+        "pair", parents=[common], help="pair the phone's browser by sending it the login URL over adb"
+    )
+    pair.add_argument(
+        "--browser",
+        choices=tuple(BROWSER_PACKAGES),
+        default="auto",
+        help="browser to pair: auto tries Firefox then Chrome (default: auto)",
+    )
+    pair.add_argument("--package", help="exact browser package (overrides --browser)")
+    pair.add_argument("--serial", help="adb device serial (default: ANDROID_SERIAL)")
+    pair.set_defaults(func=cmd_pair)
 
     open_deck = subparsers.add_parser("open", parents=[common], help="open the deck in the desktop browser")
     open_deck.set_defaults(func=cmd_open)

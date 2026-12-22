@@ -10,6 +10,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from .auth import TokenError
 from .config import default_config_dir, load_config
 from .server import create_application
 
@@ -32,7 +33,11 @@ async def _serve(config_dir: Path) -> None:
         raise SystemExit(2)
     assert result.config is not None
     port = result.config.port
-    application = create_application(config_dir, port)
+    try:
+        application = create_application(config_dir, port)
+    except TokenError as error:
+        logging.error("auth: %s", error)
+        raise SystemExit(2) from None
     runner = web.AppRunner(application, access_log=None)
     await runner.setup()
     site = web.TCPSite(runner, BIND_HOST, port)

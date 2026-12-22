@@ -23,7 +23,7 @@ post_install() {
   echo "    pokadot start      # creates ~/.config/pokadot and starts the user services"
   echo "    pokadot validate   # check the config"
   echo "    pokadot doctor     # check adb, audio, python, tray, tunnel"
-  echo "    pokadot url        # open this in Chrome on the phone, Add to Home screen"
+  echo "    pokadot pair       # pair Firefox or Chrome on the phone over adb, then Add to Home screen"
   echo
   _phone_setup
   echo
@@ -38,6 +38,7 @@ post_upgrade() {
   echo
   echo "    Restart the user services to pick up the new code:"
   echo "        systemctl --user restart pokadot.service pokadot-tunnel.service pokadot-tray.service"
+  echo "    If this upgrade adds pairing, run 'pokadot pair' to pair the browser again."
   echo "    If the frontend changed, run 'pokadot update-frontend' and fully close"
   echo "    and reopen the installed PWA."
   echo
