@@ -1,15 +1,9 @@
-# pokadot example config. `pokadot init` copies this to ~/.config/pokadot/config.toml.
-# Everything here is safe to commit to git. Secrets belong in secrets.toml.
-#
-# Buttons run recipes from <config dir>/justfile by default:
-# `action = { recipe = "hello" }` runs that recipe through `just`. The shipped
-# justfile recipes delegate to bash scripts in <config dir>/scripts/, so each
-# one can be read, edited and run on its own. `just` re-reads the justfile on
-# every press: edit it and the next press uses the new definition, no restart.
-#
-# The active buttons below work on a fresh install and touch nothing on the
-# system. Everything from the "Boilerplate" block down is commented out: copy
-# what you need, uncomment it, and run `pokadot validate` to check the file.
+# pokadot example config.
+# `bin/pokadot init` copies this to ~/.config/pokadot/config.toml.
+
+############
+## CONFIG ##
+############
 
 [server]
 # The bind address is fixed to 127.0.0.1. The phone reaches it through
@@ -17,12 +11,10 @@
 port = 8765
 
 [tunnel]
-# When true, scripts/tunnel.sh opens the deck page on the phone after remapping.
+# When true, brings up the webpage on phone automatically.
 autolaunch = true
 
 [tray]
-# Show a KDE system tray icon. Needs python-dbus and python-gobject; the tray
-# helper runs either way and hides its icon while this is false.
 enabled = true
 
 [flavor]
@@ -40,37 +32,35 @@ landscape = { height_percent = 40, align = "right" }
 opacity = 80
 
 [theme]
-# Picks <config dir>/themes/<name>.toml, which holds every colour. Copy a theme,
-# rename it, and point this line at it. `pokadot themes` lists what is installed.
+# Picks <config dir>/themes/<name>.toml. `pokadot themes` lists what is installed.
+# UI Theme picker rewrites this value.
 name = "studio"
 
 [keypress-sound]
 # Short clip played on the phone on every press; the PC stays silent. `folder`
 # is a folder of clips relative to this config dir (.ogg .mp3 .m4a .wav .flac)
-# and one is picked at random per press; `volume` is 0 to 1. Delete the section
-# to turn it off.
+# and one is picked at random per press; `volume` is 0 to 1. Comment out to disable.
 enabled = true
 folder = "sounds/keypress"
 volume = 0.6
 
 [haptics]
-# Buzz the phone's motor on the same press. Firefox for Android has no working
-# Vibration API, so the server asks the phone over adb (`cmd vibrator_manager`,
-# Android 12+); Chrome Android vibrates from the page instead. `duration_ms` is
-# 1..1000, `serial` pins one adb device when several are attached, and
-# `bypass_settings` keeps the buzz alive in silent and Do Not Disturb. Both this
-# and [keypress-sound] must be enabled. Delete the section to turn haptics off.
+# Buzz the phone's motor on the same press. Server asks the phone over adb (`cmd vibrator_manager`,
+# Android 12+); Chrome Android vibrates from the page instead. Comment out to turn haptics off.
 enabled = true
 duration_ms = 100
 serial = ""
 bypass_settings = true
 
-# Optional OBS integration (obs-websocket v5). Remove the section to disable it.
-# [integrations.obs]
-# host = "127.0.0.1"
-# port = 4455
-# password = "${secrets.obs_password}"      # value lives in secrets.toml
+############
+## BASICS ##
+############
 
+# [[BUTTON-TYPE]]
+# BUTTONOPTIONS = 1
+# action = { recipe = "hello" }
+
+## Main page. Configure button count and layout.
 [[page]]
 id = "home"
 columns = 4
@@ -86,8 +76,7 @@ landscape = { columns = 6, rows = 2 }
   action = { recipe = "hello" }
   notice = true
 
-  # A desktop notification on the PC (notify-send). Needs a notification daemon,
-  # which KDE ships.
+  # A desktop notification on the PC (notify-send). Needs a notification daemon, a-la KNotify.
   [[page.button]]
   id = "notify"
   label = "Notify"
@@ -149,7 +138,15 @@ landscape = { columns = 6, rows = 2 }
   icon = "⚙"
   action = { type = "nav", to = "settings" }
 
-  # --- Boilerplate: uncomment and edit --------------------------------------
+
+  # Optional OBS integration (obs-websocket v5). Remove the section to disable it.
+  # [integrations.obs]
+  # host = "127.0.0.1"
+  # port = 4455
+  # password = "${secrets.obs_password}"      # value lives in secrets.toml
+
+
+  # --- More Boilerplate: --------------------------------------
   #
   # Inline bash instead of a recipe, for a one-off command:
   # [[page.button]]
