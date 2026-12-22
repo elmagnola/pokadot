@@ -239,6 +239,24 @@ body::after {
   letter-spacing: var(--button-letter-spacing);
 }
 
+/* The optional sublabel line sits under the label as a smaller, quieter
+   read-out (the Settings ADB key uses it for CURRENT MODE). */
+.deck-button .button-sublabel {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  text-align: center;
+  font-size: calc(var(--button-font-size) * 0.62);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  opacity: 0.72;
+}
+
+.deck-button .button-sublabel[hidden] {
+  display: none;
+}
+
 /* A button with an icon gives the label more air; a label-only button reads
    as a type key, so it gets a little more size and tracking. */
 .deck-button:not(.has-icon) .button-label {

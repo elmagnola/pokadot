@@ -311,8 +311,8 @@ the server re-checks the button immediately instead of waiting for the next poll
 carries the fresh state, so the button never lags behind your thumb.
 
 Add `confirm = "hold"` (press and hold about 600 ms) or `confirm = "double"` (tap twice) to guard a
-destructive button. `[page.button.appearance.<on|off|unknown>]` overrides `label`, `icon` and
-`color` per state; `error` is the red flash after a failed press. Buttons without `pos` flow into
+destructive button. `[page.button.appearance.<on|off|unknown>]` overrides `label`, `icon`,
+`color` and `sublabel` (an optional smaller read-out line under the label) per state; `error` is the red flash after a failed press. Buttons without `pos` flow into
 the grid in config order; `pos = [row, col]` and `span = [rows, cols]` place them by hand.
 
 A `color` is either a hex literal or the name of a theme colour (`accent_live`, `accent_focus`,

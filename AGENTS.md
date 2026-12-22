@@ -127,7 +127,10 @@ GET/PUT endpoints.
 (it ships with `examples/justfile`), the Settings page gains one extra key,
 inserted between Edit Files and Themes: a `just` action with `notice = true`, a
 40 s timeout and a `just` state check on `phone-adb-wireless` (10 s interval),
-so the key lights while the phone is on Wi-Fi. An install whose justfile
+so the key lights while the phone is on Wi-Fi. Per-state appearance names the
+active transport in the label ("Switch to Wireless Mode" / "Switch to USB
+Mode") and repeats it in the `sublabel` read-out line ("CURRENT MODE: USB" /
+"CURRENT MODE: WIRELESS"). An install whose justfile
 predates the recipe does not get a key that can only fail; `settings_page()`
 keeps the key when no justfile was read, because the recipe ships with the
 example justfile. The press shows the recipe's step-by-step output in the
@@ -323,7 +326,7 @@ one tolerated extra key — ignored; the name always comes from the file name.)
 - `confirm` (`"hold"` | `"double"`): enforced by the frontend before POSTing.
 - `notice` (bool, default false): **shell/just actions only** — a load error otherwise. When true, a `wait` press carries the command's clipped output (≤ 40 lines, ≤ 2000 chars) to the client as a `notice` object and the frontend shows it in a dismissable dialog (§8); an error-styled dialog when the press failed. Use it for commands whose output the user must read (the Settings ADB key is the shipped example). `detach` discards output, so `notice` on a detach button never shows anything.
 - `action` (required) and `state` (optional).
-- `[page.button.appearance.<state>]`: per-state overrides for `on`, `off`, `unknown`; keys `label`, `icon`, `color`. It must be a sub-table: TOML cannot extend the inline `state = {...}` table, so `[page.button.state.<state>]` is invalid.
+- `[page.button.appearance.<state>]`: per-state overrides for `on`, `off`, `unknown`; keys `label`, `icon`, `color`, `sublabel` (a smaller, quieter second line under the label; the Settings ADB key uses it for `CURRENT MODE: …`). It must be a sub-table: TOML cannot extend the inline `state = {...}` table, so `[page.button.state.<state>]` is invalid.
 
 **Actions**
 

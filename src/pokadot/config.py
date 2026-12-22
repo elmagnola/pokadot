@@ -409,6 +409,7 @@ def _parse_appearance(raw: Any, path: str) -> dict[str, Appearance]:
             label=_expect_str(values_map["label"], f"{value_path}.label") if "label" in values_map else None,
             icon=_expect_str(values_map["icon"], f"{value_path}.icon") if "icon" in values_map else None,
             color=_expect_button_color(values_map["color"], f"{value_path}.color") if "color" in values_map else None,
+            sublabel=_expect_str(values_map["sublabel"], f"{value_path}.sublabel") if "sublabel" in values_map else None,
         )
     return result
 

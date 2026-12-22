@@ -369,6 +369,7 @@ function effectiveAppearance(button, buttonState) {
     label: button.label,
     icon: button.icon || "",
     color: button.color || "",
+    sublabel: "",
   };
   const override = (button.appearance && button.appearance[buttonState]) || null;
   if (!override) {
@@ -378,6 +379,7 @@ function effectiveAppearance(button, buttonState) {
     label: override.label || base.label,
     icon: override.icon || base.icon,
     color: override.color || base.color,
+    sublabel: override.sublabel || "",
   };
 }
 
@@ -456,9 +458,13 @@ function buildButton(page, button) {
 
   const label = document.createElement("span");
   label.className = "button-label";
+  const sublabel = document.createElement("span");
+  sublabel.className = "button-sublabel";
+  sublabel.hidden = true;
   element._iconSlot = iconNode("");
   element._labelSlot = label;
-  element.append(element._iconSlot, label);
+  element._sublabelSlot = sublabel;
+  element.append(element._iconSlot, label, sublabel);
   if (button.confirm) {
     const badge = document.createElement("span");
     badge.className = "confirm-badge";
@@ -568,6 +574,8 @@ function applyButtonVisuals(element, button, buttonState) {
   }
   element.dataset.state = visualState;
   element._labelSlot.textContent = visual.label;
+  element._sublabelSlot.textContent = visual.sublabel;
+  element._sublabelSlot.hidden = !visual.sublabel;
   if (element._iconSlot.dataset.icon !== visual.icon) {
     element._iconSlot.dataset.icon = visual.icon;
     const replacement = iconNode(visual.icon);

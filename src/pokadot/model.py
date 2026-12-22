@@ -17,7 +17,7 @@ FILES_PAGE_ID = "settings-files"
 THEMES_PAGE_ID = "settings-themes"
 GENERATED_PAGE_IDS = (SETTINGS_PAGE_ID, FILES_PAGE_ID, THEMES_PAGE_ID)
 PREFERENCE_TARGET_VERBS = ("next", "prev", "reset")
-APPEARANCE_KEYS = ("label", "icon", "color")
+APPEARANCE_KEYS = ("label", "icon", "color", "sublabel")
 
 FLAVOR_ALIGNMENTS = ("left", "right")
 DEFAULT_FLAVOR_HEIGHT_PERCENT = 15.0
@@ -233,6 +233,7 @@ class Appearance:
     label: str | None = None
     icon: str | None = None
     color: str | None = None
+    sublabel: str | None = None
 
 
 @dataclass(frozen=True)
@@ -299,6 +300,7 @@ def _appearance_payload(appearance: Appearance) -> dict[str, Any]:
             ("label", appearance.label),
             ("icon", appearance.icon),
             ("color", appearance.color),
+            ("sublabel", appearance.sublabel),
         )
         if value is not None
     }

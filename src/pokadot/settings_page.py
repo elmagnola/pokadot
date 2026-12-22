@@ -23,6 +23,7 @@ from .model import (
     FILES_PAGE_ID,
     SETTINGS_PAGE_ID,
     THEMES_PAGE_ID,
+    Appearance,
     Button,
     JustAction,
     JustCheck,
@@ -82,13 +83,25 @@ def _adb_button() -> Button:
 
     The recipe prints the negotiation step by step and `notice` puts that text
     in the client's message dialog: unlike a theme change, this one has an
-    outcome the user has to read (and maybe a cable to unplug).
+    outcome the user has to read (and maybe a cable to unplug). The per-state
+    appearance names the active transport in the label and repeats it in the
+    sublabel line, so the key reads as a read-out, not just a toggle.
     """
     return Button(
         id=ADB_BUTTON_ID,
         label="Switch Wireless/USB Mode",
         action=JustAction(recipe=ADB_RECIPE, timeout=ADB_TIMEOUT),
         state=JustCheck(recipe=ADB_STATE_RECIPE, interval=ADB_STATE_INTERVAL),
+        appearance={
+            "off": Appearance(
+                label="Switch to Wireless Mode",
+                sublabel="CURRENT MODE: USB",
+            ),
+            "on": Appearance(
+                label="Switch to USB Mode",
+                sublabel="CURRENT MODE: WIRELESS",
+            ),
+        },
         notice=True,
     )
 
