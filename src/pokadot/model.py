@@ -146,6 +146,7 @@ class JustAction:
     timeout: float = 10.0
     on_repeat: str = "ignore"
     min_interval: float = 0.0
+    args: tuple[str, ...] = ()
     type: str = field(default="just", init=False)
 
 

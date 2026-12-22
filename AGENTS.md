@@ -155,13 +155,14 @@ Location: `$pokadot_CONFIG_DIR` (or `$POKADOT_CONFIG_DIR`) if set, else `~/.conf
 config.toml          # buttons, pages, integrations + which theme (safe to commit)
 secrets.toml         # gitignored; referenced as ${secrets.name}
 justfile             # recipe definitions; command buttons run these through just
-scripts/<name>.sh    # bash scripts the shipped justfile recipes delegate to
+scripts/<name>.sh    # bash scripts the shipped justfile recipes delegate to;
+                     # play-sound.sh takes the clip path from a button's `args`
 themes/<name>.toml   # the look: flat colour keys only (§6)
 assets/icons/        # user icons (SVG preferred, PNG accepted)
 frontend/            # user-editable copy of the default frontend
 flavor/              # OPTIONAL: flavor-pet sprites (png/gif/webp), see §8; `[flavor] folder`
 sounds/keypress/     # OPTIONAL: clips for [keypress-sound] (ogg/mp3/m4a/wav/flac); `[keypress-sound] folder`
-sounds/              # OPTIONAL: other clips for sound buttons (e.g. slam.ogg)
+sounds/              # OPTIONAL: clips for sound buttons (e.g. slam.ogg), any name
 ```
 
 ### Schema (Fixed contract between server and frontend)
@@ -269,8 +270,14 @@ overwriting). `just` runs with the justfile's directory as working directory,
 so `@scripts/<name>.sh` resolves next to the justfile; the scripts carry their
 own `#!/usr/bin/env bash` shebang and `set -uo pipefail`. Recipe names stay the
 public contract in `config.toml`, so moving logic into a script never changes a
-button. `just --summary` does not execute recipe bodies, so a missing script
-surfaces as a failed press (red flash), not a load error.
+button. A recipe may declare a positional parameter (`play-sound file:`), and a
+button passes its value through the action's `args` list; `actions.command_args`
+appends those strings to the `just` argv (never through a shell), and the recipe
+interpolates them with `{{quote(file)}}` so spaces and quotes stay in one
+argument. Arg strings are config data: unknown keys and non-lists/non-strings
+are load errors, NUL bytes are rejected, and they never reach `/api/layout`.
+`just --summary` does not execute recipe bodies, so a missing script or wrong
+arg count surfaces as a failed press (red flash), not a load error.
 
 `just --quiet` (the invocation pokadot uses) suppresses the output of a
 linewise recipe, so a recipe whose output must reach a `notice = true` dialog
@@ -332,7 +339,7 @@ one tolerated extra key — ignored; the name always comes from the file name.)
 
 | `type` | Fields | Success means |
 |---|---|---|
-| `just` (default; `type` may be omitted) | `recipe` (required, a recipe in `<config_dir>/justfile`), `mode` = `wait`\|`detach` (default `wait`), `timeout` seconds (default 10, `wait` only), `on_repeat` = `ignore`\|`restart`\|`parallel` (default `ignore`), `min_interval` seconds (default 0) | recipe exit 0 before timeout (`wait`); process spawned (`detach`) |
+| `just` (default; `type` may be omitted) | `recipe` (required, a recipe in `<config_dir>/justfile`), `args` (optional list of strings passed as positional arguments to that recipe), `mode` = `wait`\|`detach` (default `wait`), `timeout` seconds (default 10, `wait` only), `on_repeat` = `ignore`\|`restart`\|`parallel` (default `ignore`), `min_interval` seconds (default 0) | recipe exit 0 before timeout (`wait`); process spawned (`detach`) |
 | `shell` | `run` (required inline bash), same fields as `just` | same as `just` |
 | `http` | `url` (required), `method` (default `GET`), `headers`, exactly one of `json`/`body` (optional), `timeout` (default 10) | 2xx response |
 | `obs` | `request` (required, an obs-websocket v5 request type), `data` (optional table) | `requestStatus.result == true` |
@@ -548,10 +555,13 @@ examples/             config.toml (the one example config), justfile, secrets.to
                       themes/<name>.toml, scripts/<name>.sh (recipe scripts copied to
                       <config_dir>/scripts/)
 flavor/               user staging sprites; `init` seeds <config_dir>/flavor/ from here
-sounds/               slam.ogg staged for the example play-slam recipe
+sounds/               slam.ogg staged for the example `play-sound` button; keypress/
+                      holds the clips copied into the config dir
 frontend/             default frontend files (icon.svg is the canonical icon)
 scripts/              doctor.sh, tunnel.sh, lib.sh, render-icons.sh
 systemd/              unit templates (server, tunnel, tray)
+UPDATE.md           one-off runbook for a future agent with write access to the user's live
+                    config dir: migrate its four per-clip sound scripts to the shared recipe
 bin/pokadot         wrapper that sets PYTHONPATH; `start`/`stop`/`toggle`/`uninstall` are bash
                     subcommands (see below), everything else is the Python CLI
 bin/pokadot-tray    wrapper that builds `bin/pokadot-tray-bin` on demand, then execs it
@@ -587,7 +597,7 @@ behave the same) and defaults to `$pokadot_CONFIG_DIR` or `~/.config/pokadot`. A
 
 ## 10. Host notes for example buttons
 
-- **Sounds:** the `play-slam`/`play-airhorn` recipes run `pw-play <file>` (PipeWire). Routing sound into OBS needs a virtual sink in the user's audio setup; document it, do not automate it.
+- **Sounds:** the one `play-sound file:` recipe delegates to `scripts/play-sound.sh <clip>` (PipeWire `pw-play`, `paplay` fallback). A button passes the clip path in `args = ["sounds/slam.ogg"]`; adding a clip needs another button, not another script or recipe. The script keeps the path relative to the config dir and accepts ogg/mp3/m4a/wav/flac. Routing sound into OBS needs a virtual sink in the user's audio setup; document it, do not automate it.
 - **Keystrokes:** `ydotool` only; `wtype` is not used. Raw keycodes, layout-dependent: hotkeys and macros, not arbitrary text. Needs `ydotoold`. **Verified:** the Arch `ydotool` package (`extra`, 1.0.4-3) ships `/usr/lib/systemd/user/ydotool.service` running `/usr/bin/ydotoold`, so `systemctl --user enable --now ydotool.service` is enough; the user must also be in `input` (fresh login). Example Ctrl+C: `ydotool key 29:1 46:1 46:0 29:0`.
 - **OBS via CLI:** `obs-cmd` is optional and not a dependency; the built-in `obs` action is preferred.
 - **Microphone mute (KDE):** the `mic-mute` recipe fires KDE's global shortcut — `qdbus6 org.kde.kglobalaccel /component/kmix invokeShortcut "mic_mute"`, with a `|| qdbus ...` fallback for Plasma 5. **Verified (Plasma 6.8.1 + PipeWire):** the `kmix` component and `mic_mute` exist, invoking it toggles the default source mute, and `qdbus` is absent on Plasma 6 (only `qdbus6` from `qt6-tools`), hence the order. State is the `mic-muted` recipe (`pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes`), so `on` means **muted** and the button follows mutes made anywhere.
@@ -690,6 +700,8 @@ Build in this order; each step ends with the gate below. Gate reports are chat m
 **Memory footprint triage and C++ tray:** the user reported ~100 MB while idle. Measurement showed the server at ~45 MB RSS / ~40 MB PSS and the Python tray at ~50 MB RSS, together ~95 MB. Two root causes: (1) `config.py` imported `keypress_sound`, which imported `aiohttp.web` via `static.py` at module level, so the tray and every CLI command loaded the whole HTTP stack (~15 MB RSS) they never use — `make_sound_routes()` now imports `aiohttp` and `static` locally, dropping the tray to ~35 MB and making CLI commands much lighter; (2) the tray's `python-dbus` + `python-gobject`/GI stack cost another ~20 MB. With the user's approval the tray was rewritten as a small C++ binary (`src/tray/pokadot_tray.cpp`, §7) linked directly to `libdbus-1`, with a minimal two-key TOML scanner and pre-generated ARGB32 icon bytes. It is ~4.8 MB RSS at idle, so server + tray is now ~50 MB (about half the original). Parity was preserved for SNI registration/retry, `Status`, pixmaps, the six-item dbusmenu, 1 s config hot-reload, 2 s unit polling, forked `systemctl` toggle, `xdg-open` deck/config, clean exit on SIGINT/SIGTERM and `Exit`. `python-dbus`/`python-gobject` are no longer optional dependencies. The package became `arch=(x86_64)` with a `build()` step (§9); `bin/pokadot-tray` compiles on demand in a checkout, while the packaged unit execs the prebuilt binary. Verified in the VM: `gdbus`/`dbus-send` readback of all SNI properties (including both pixmaps, correct ARGB32 bytes) and the complete dbusmenu tree, `RegisteredStatusNotifierItems` on the live Plasma watcher, `Status` flipping Active/Passive on a config edit with last-good retention on a bad edit, stable ~4.8 MB RSS, `makepkg` producing a working x86_64 package with the binary and rendered unit. Not verified: icon appearance and real menu clicks in Plasma, and the toggle's actual `systemctl` effect (no services enabled in the VM).
 
 **Pairing token (single-user auth):** §1 and §4 changed with the user's approval: one random token in `<config_dir>/token` (0600) guards `/api/*` through a year-long `HttpOnly`/`SameSite=Strict` cookie set by `GET /api/login?token=…`; static files stay public. `security.py` checks the cookie after Host/Origin and applies the response headers to `HTTPException`s too, so 401/403/415 keep `nosniff`, `no-referrer`, `X-Frame-Options` and no CORS. `cli.py` gained `pair` (adb stdin launch, Firefox then Chrome by explicit package), sends the cookie from `status` and prints the login URL from `url`; `init` now tells the user to pair. `backup.py` leaves `token` out of new archives and restores an old one as 0600. `examples/config.toml`'s HTTP demo now fetches the public `/` instead of `/api/status`, and no token is put in config. Existing installs need `pokadot update-frontend` for the 401 message. The frontend shows a sticky "Not paired: run `pokadot pair`" overlay on 401, retries on visibility change when pairing succeeds elsewhere, and no longer stacks a visibility listener per SSE reconnect. Verified in the VM: 401 without a cookie and with a wrong cookie/token, 303 + `Set-Cookie` on correct login, 200 on `/api/layout` and `/` with a cookie, press and SSE with a cookie, token mode 0600, empty token refusing to start, `pokadot status` with a cookie, and a backup archive without `token`. A failed `pair` prints adb's message with the token redacted (so the real cause is visible without leaking it). A docs pass kept README's terse Quickstart line, gave GUIDE a dedicated first-run pairing section, and rewrote the comments after the first ~100 lines of `examples/config.toml` in the user's terse house style; those opening lines are the user's own and stay untouched. Not verified: a real phone, Firefox/Chrome and adb (§2).
+
+**One sound script for every clip:** the example soundboard no longer needs a recipe and script per clip. `JustAction` gained `args` (a tuple of strings from the action's `args` list), `actions.command_args` appends them to the `just` argv with no shell, and `config._expect_string_tuple` rejects non-lists, non-strings and NUL bytes; they are config data and never reach `/api/layout` (verified). One `play-sound file:` recipe delegates to `scripts/play-sound.sh {{quote(file)}}`; the script enforces a relative path inside the config dir, a supported audio extension and a readable file, then `exec`s `pw-play` with a `paplay` fallback, so `on_repeat = "restart"` kills the player itself. `play-slam.sh` and its recipe are gone; the example Slam key passes `args = ["sounds/slam.ogg"]` and a second Beep key reuses the same recipe. Verified in the VM: `compileall`, `just --summary`, `pokadot validate` on a staged config dir, the `command_args` argv, and stub-player presses through both `pw-play` and `paplay` (spaces/quotes preserved, bad paths/extensions and a missing arg refused, no player → exit 1). Not verified: real audio output (§2).
 
 The rounds above are a historical log of how the project got here; they reference the former unittest suite, which was later removed (§11). Where a round contradicts a section above, the section above wins.
 

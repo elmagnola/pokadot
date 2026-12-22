@@ -12,7 +12,9 @@
 # (copied from examples/scripts/ by `init`). Edit those scripts for the real
 # behaviour; add a new recipe here that points at a new script when you add a
 # button. `just` runs with this file's directory as its working directory, so
-# `scripts/<name>.sh` resolves next to the justfile.
+# `scripts/<name>.sh` resolves next to the justfile. A recipe with a parameter,
+# like `play-sound file:`, takes its argument from that button's `args` list in
+# config.toml, so one script and one recipe can serve every soundboard clip.
 #
 # A recipe that must print output for a `notice = true` button uses a shebang
 # body: `just --quiet` (what pokadot runs) swallows the output of a linewise
@@ -45,8 +47,8 @@ touch-file:
 file-exists:
   @scripts/file-exists.sh
 
-play-slam:
-  @scripts/play-slam.sh
+play-sound file:
+  @scripts/play-sound.sh {{quote(file)}}
 
 # --- Phone ADB transport ----------------------------------------------------
 # Alternates the phone between ADB-over-USB and ADB-over-Wi-Fi; the script

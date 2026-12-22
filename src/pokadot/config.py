@@ -115,7 +115,7 @@ PAGE_KEYS = {"id", "columns", "rows", "landscape", "button"}
 LANDSCAPE_KEYS = {"columns", "rows"}
 BUTTON_KEYS = {"id", "label", "icon", "color", "pos", "span", "confirm", "action", "state", "appearance", "notice"}
 ACTION_KEYS = {
-    "just": {"type", "recipe", "mode", "timeout", "on_repeat", "min_interval"},
+    "just": {"type", "recipe", "args", "mode", "timeout", "on_repeat", "min_interval"},
     "shell": {"type", "run", "mode", "timeout", "on_repeat", "min_interval"},
     "http": {"type", "url", "method", "headers", "json", "body", "timeout"},
     "obs": {"type", "request", "data"},
@@ -187,6 +187,19 @@ def _expect_str(value: Any, path: str) -> str:
     if not isinstance(value, str) or value == "":
         raise ConfigError(path, "expected a non-empty string")
     return value
+
+
+def _expect_string_tuple(value: Any, path: str) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        raise ConfigError(path, "expected a list of strings")
+    items: list[str] = []
+    for index, item in enumerate(value):
+        item_path = f"{path}[{index}]"
+        item = _expect_str(item, item_path)
+        if "\0" in item:
+            raise ConfigError(item_path, "must not contain a NUL byte")
+        items.append(item)
+    return tuple(items)
 
 
 def _expect_folder(value: Any, path: str) -> str:
@@ -301,6 +314,7 @@ def _parse_action(raw: Any, path: str) -> ShellAction | JustAction | HttpAction 
         }
         if action_type == "shell":
             return ShellAction(run=command, **fields)
+        fields["args"] = _expect_string_tuple(action.get("args", []), f"{path}.args")
         return JustAction(recipe=command, **fields)
 
     if action_type == "http":

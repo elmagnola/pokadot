@@ -53,6 +53,7 @@ def command_args(action: ShellAction | JustAction, justfile: Path) -> tuple[list
             "--working-directory",
             str(justfile.parent),
             action.recipe,
+            *action.args,
         ]
         return argv, justfile.parent
     return ["bash", "-c", action.run], None

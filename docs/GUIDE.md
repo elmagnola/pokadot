@@ -246,35 +246,51 @@ landscape = { columns = 6, rows = 2 }
   label = "Slam"
   icon = "🔊"                      # path under assets/, or an emoji
   color = "#2c2d30"
-  action = { recipe = "play-slam", mode = "detach", on_repeat = "restart" }
+  action = { recipe = "play-sound", args = ["sounds/slam.ogg"], mode = "detach", on_repeat = "restart" }
   state = { check = "tracked" }
   [page.button.appearance.on]
   color = "accent_live"
 ```
 
-That press runs the `play-slam` recipe from `<config dir>/justfile` (copied
-there by `init` from `examples/justfile`), which in turn runs
-`<config dir>/scripts/play-slam.sh`:
+That press runs the `play-sound` recipe from `<config dir>/justfile` (copied
+there by `init` from `examples/justfile`) with `sounds/slam.ogg` as its argument:
 
 ```just
-play-slam:
-    @scripts/play-slam.sh
+play-sound file:
+    @scripts/play-sound.sh {{quote(file)}}
 ```
+
+One script, `<config dir>/scripts/play-sound.sh`, plays any clip you pass it. It keeps the path
+inside the config dir, checks the file is a readable audio file, then `exec`s `pw-play` (or
+`paplay` when PipeWire's player is absent):
 
 ```bash
 #!/usr/bin/env bash
 set -uo pipefail
 
-pw-play sounds/slam.ogg
+clip=$1
+...
+exec pw-play "$clip"
 ```
 
-Edit the justfile or any script freely — the next press uses the new definition, no restart.
+To add a clip, drop the file in `<config dir>/sounds/` and add another button with the same
+recipe and a different `args` entry — there is no per-clip script or recipe:
+
+```toml
+[[page.button]]
+id = "sound-beep"
+label = "Beep"
+action = { recipe = "play-sound", args = ["sounds/beep.ogg"], mode = "detach", on_repeat = "restart" }
+state = { check = "tracked" }
+```
+
+Edit the justfile or the script freely — the next press uses the new definition, no restart.
 A button is an `id`, a look, and exactly one action. The action decides what the press does and
 what counts as success:
 
 | `type` | Fields | Succeeds when |
 |---|---|---|
-| `just` (default) | `recipe` (a recipe from `<config dir>/justfile`), `mode` = `wait`\|`detach`, `timeout` (default 10, wait only), `on_repeat` = `ignore`\|`restart`\|`parallel`, `min_interval` | the recipe exits 0 (`wait`), or was spawned (`detach`) |
+| `just` (default) | `recipe` (a recipe from `<config dir>/justfile`), `args` (optional list of arguments passed to that recipe), `mode` = `wait`\|`detach`, `timeout` (default 10, wait only), `on_repeat` = `ignore`\|`restart`\|`parallel`, `min_interval` | the recipe exits 0 (`wait`), or was spawned (`detach`) |
 | `shell` | `run` (inline bash), same fields as `just` | exit 0 (`wait`), or spawned (`detach`) |
 | `http` | `url`, `method` (default GET), `headers`, one of `json`/`body`, `timeout` | 2xx response |
 | `obs` | `request` (an obs-websocket v5 request), `data` | `requestStatus.result == true` |
@@ -282,7 +298,9 @@ what counts as success:
 | `preference` | `set` = `"theme.name"`, `to` = a theme name or `"next"`\|`"prev"`\|`"reset"` | the change was valid and `[theme] name` in `config.toml` was rewritten |
 
 `type` may be omitted and defaults to `just`: `action = { recipe = "hello" }` runs that recipe
-through `just` with the justfile's directory as working directory. Recipes are validated at load:
+through `just` with the justfile's directory as working directory. A recipe that takes a parameter
+gets it from `args`: `args = ["sounds/slam.ogg"]` passes one argument, quoted by `just` and kept
+server-side (it never reaches the phone). Recipes are validated at load:
 a referenced recipe that is missing from the justfile (or a missing justfile) is a load error.
 Use `type = "shell"` for a one-off inline command that is not worth a recipe. Both kinds share the
 detach/restart semantics: the recipe's (or shell command's) process group is killed on restart and

@@ -242,12 +242,20 @@ rows = 3
   icon = "↩"
   action = { type = "nav", to = "home" }
 
-  # PipeWire (pw-play) plays <config dir>/sounds/slam.ogg. Swap the file or the
-  # recipe's script; `tracked` lights the key while it plays.
+  # Every key reuses the one `play-sound` recipe; `args` is the clip path
+  # (relative to the config dir). Drop a clip in sounds/ and add a button.
+  # `tracked` lights the key while the clip plays.
   [[page.button]]
   id = "sound-slam"
   label = "Slam"
   icon = "🔊"
   color = "#2c2d30"
-  action = { recipe = "play-slam", mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  action = { recipe = "play-sound", args = ["sounds/slam.ogg"], mode = "detach", on_repeat = "restart", min_interval = 0.3 }
+  state = { check = "tracked" }
+
+  [[page.button]]
+  id = "sound-beep"
+  label = "Beep"
+  icon = "🔔"
+  action = { recipe = "play-sound", args = ["sounds/keypress/keypress-1.ogg"], mode = "detach", on_repeat = "restart", min_interval = 0.3 }
   state = { check = "tracked" }
