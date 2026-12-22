@@ -29,4 +29,4 @@ Agent-powered button creator included; just invoke `docs/BUTTONBUILDER.md`
 ## Greetz
 Clinks - https://github.com/hunvreus/clackety
 
-Thinks - deepseek-v4.1-flash-1214
+Thinks - https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
