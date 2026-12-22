@@ -24,6 +24,8 @@ Binds to 127.0.0.1 and pairs with one browser. Other phone apps, other local use
 
 Full guide in `docs/GUIDE.md`. Arch build tools in `packaging/`
 
+Agent-powered button creator included; just invoke `docs/BUTTONBUILDER.md`
+
 ## Greetz
 Clinks - https://github.com/hunvreus/clackety
 
