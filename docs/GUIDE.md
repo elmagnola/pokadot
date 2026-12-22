@@ -374,13 +374,12 @@ Right-click the icon for:
 
 - **Enabled** — a checkbox that enables and starts, or disables and stops, `pokadot.service` and
   `pokadot-tunnel.service`. The tray helper itself keeps running, so you can turn the deck back on.
-- **Open deck** — opens `http://localhost:<port>` with `xdg-open`.
 - **Open config** — opens `config.toml` with `xdg-open`, the same handler the deck's Edit Files
   keys use.
 - **Exit** — quits the tray helper. The services keep running; start it again with
   `systemctl --user start pokadot-tray.service` or `./bin/pokadot start`.
 
-Left-clicking the icon opens the deck. The tray helper re-reads `config.toml` every second; an
+The tray helper re-reads `config.toml` every second; an
 invalid edit is logged and the last good settings stay in effect. KDE may put a newly registered
 item in the hidden-items popup (the tray arrow); open System Tray Settings → Entries and set
 `pokadot` to Always Visible if you want it pinned. To stop the helper process entirely, use
@@ -576,7 +575,7 @@ example, a hand-rolled obs-websocket v5 client over aiohttp.
 
 The tray is a separate user process, a small C++ binary (`src/tray/pokadot_tray.cpp`, built by
 `scripts/build-tray.sh`) that exports `org.kde.StatusNotifierItem` and a `com.canonical.dbusmenu`
-menu over the session bus using libdbus. It reads only `port` and `[tray] enabled` from
+menu over the session bus using libdbus. It reads only `[tray] enabled` from
 `config.toml` and embeds its icon pixels, so it needs neither Python nor a running server. Its
 PNGs are rendered from the canonical `frontend/icons/icon.svg` by `scripts/render-icons.sh`
 (ImageMagick, build time only); regenerating them also requires regenerating

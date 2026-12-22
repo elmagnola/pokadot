@@ -36,13 +36,11 @@ constexpr const char *PROPERTIES_NAME = "org.freedesktop.DBus.Properties";
 constexpr const char *DBUS_NAME = "org.freedesktop.DBus";
 constexpr int MENU_ENABLED = 1;
 constexpr int MENU_SEPARATOR_ONE = 2;
-constexpr int MENU_OPEN_DECK = 3;
 constexpr int MENU_OPEN_CONFIG = 4;
 constexpr int MENU_SEPARATOR_TWO = 5;
 constexpr int MENU_EXIT = 6;
 constexpr int MENU_ITEMS[] = {
-    MENU_ENABLED, MENU_SEPARATOR_ONE, MENU_OPEN_DECK,
-    MENU_OPEN_CONFIG, MENU_SEPARATOR_TWO, MENU_EXIT,
+    MENU_ENABLED, MENU_SEPARATOR_ONE, MENU_OPEN_CONFIG, MENU_SEPARATOR_TWO, MENU_EXIT,
 };
 constexpr int CONFIG_POLL_MS = 1000;
 constexpr int STATE_POLL_MS = 2000;
@@ -103,7 +101,6 @@ std::string strip_comment(const std::string &line) {
 }
 
 struct TrayConfig {
-  int port = 8765;
   bool enabled = true;
 };
 
@@ -112,9 +109,7 @@ bool load_tray_config(const std::string &dir, TrayConfig &out) {
   if (!file) return false;
   std::string section;
   std::string line;
-  bool got_port = false;
   bool got_enabled = false;
-  int port = 0;
   bool enabled = false;
   while (std::getline(file, line)) {
     line = trim(strip_comment(line));
@@ -130,21 +125,15 @@ bool load_tray_config(const std::string &dir, TrayConfig &out) {
     if (equals == std::string::npos) continue;
     std::string key = trim(line.substr(0, equals));
     std::string value = trim(line.substr(equals + 1));
-    if (section == "server" && key == "port") {
-      char *end = nullptr;
-      long parsed = strtol(value.c_str(), &end, 10);
-      if (end == value.c_str() || *trim(end).c_str() != '\0') continue;
-      port = static_cast<int>(parsed);
-      got_port = true;
-    } else if (section == "tray" && key == "enabled") {
+    if (section == "tray" && key == "enabled") {
       if (value == "true" || value == "false") {
         enabled = value == "true";
         got_enabled = true;
       }
     }
   }
-  if (!got_port || !got_enabled || port <= 0 || port > 65535) return false;
-  out = {port, enabled};
+  if (!got_enabled) return false;
+  out = {enabled};
   return true;
 }
 
@@ -393,8 +382,7 @@ std::vector<Prop> menu_properties(int id, const AppState &app) {
     props.push_back({"label", "s", [](DBusMessageIter *it) { append_str(it, "Enabled"); }});
     props.push_back({"enabled", "b", [toggling = app.toggling](DBusMessageIter *it) { append_bool(it, !toggling); }});
   } else {
-    const char *label = id == MENU_OPEN_DECK ? "Open deck"
-                        : id == MENU_OPEN_CONFIG ? "Open config"
+    const char *label = id == MENU_OPEN_CONFIG ? "Open config"
                         : id == MENU_EXIT ? "Exit" : "";
     props.push_back({"label", "s", [label](DBusMessageIter *it) { append_str(it, label); }});
     props.push_back({"enabled", "b", [](DBusMessageIter *it) { append_bool(it, true); }});
@@ -508,9 +496,6 @@ void handle_sni_method(AppState &app, DBusMessage *message) {
     dbus_message_iter_open_container(&args, DBUS_TYPE_ARRAY, "{sv}", &dict);
     append_properties_dict(&dict, sni_properties(app));
     dbus_message_iter_close_container(&args, &dict);
-  } else if (std::strcmp(member, "Activate") == 0) {
-    const std::string target = "http://localhost:" + std::to_string(app.config.port);
-    open_target(target);
   }
   dbus_connection_send(app.connection, reply, nullptr);
   dbus_message_unref(reply);
@@ -532,8 +517,6 @@ void dispatch_menu_event(AppState &app, dbus_int32_t id, const char *event) {
       _exit(127);
     }
     app.toggle_pid = pid;
-  } else if (id == MENU_OPEN_DECK) {
-    open_target("http://localhost:" + std::to_string(app.config.port));
   } else if (id == MENU_OPEN_CONFIG) {
     open_target(app.config_dir + "/config.toml");
   } else if (id == MENU_EXIT) {
@@ -735,11 +718,10 @@ void poll_config(AppState &app) {
   app.config_mtime = stamp;
   TrayConfig updated;
   if (!load_tray_config(app.config_dir, updated)) {
-    LOG_ERROR("config: cannot read port and tray.enabled; keeping last good values");
+    LOG_ERROR("config: cannot read tray.enabled; keeping last good values");
     return;
   }
   bool was_enabled = app.config.enabled;
-  int old_port = app.config.port;
   app.config = updated;
   if (was_enabled != app.config.enabled) {
     const char *state = app.config.enabled ? "Active" : "Passive";
@@ -748,9 +730,6 @@ void poll_config(AppState &app) {
     });
     if (app.config.enabled && !app.toggling) app.core_on = core_units_on();
     if (!app.config.enabled) LOG_INFO("tray is hidden because [tray] enabled is false");
-  }
-  if (old_port != app.config.port) {
-    send_signal(app, SNI_PATH, SNI_NAME, "NewToolTip", nullptr, [](DBusMessageIter &) {});
   }
   refresh_menu(app);
 }
@@ -775,7 +754,7 @@ int main(int argc, char **argv) {
   AppState app;
   app.config_dir = config_dir;
   if (!load_tray_config(config_dir, app.config)) {
-    LOG_ERROR("config: cannot read %s/config.toml", config_dir.c_str());
+    LOG_ERROR("config: cannot read %s/config.toml (need [tray] enabled)", config_dir.c_str());
     return 2;
   }
   app.config_mtime = config_stamp(config_dir);
