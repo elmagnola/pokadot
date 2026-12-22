@@ -88,8 +88,8 @@ All paths are subject to §4. Every `/api/*` path except the login route also ne
 | `GET /api/events` | SSE stream (below) |
 | `POST /api/press/<id>` | Execute the button's action. Body: `{}` |
 | `GET /api/status` | `{ "clients": <int>, "version": "<layout hash>", "obs": "connected"\|"disconnected"\|"disabled", "states": { ... } }` for `pokadot status` |
-| `GET /api/preferences` | `{ "theme" }` |
-| `POST /api/preferences` | Body must be exactly `{ "key": "theme.name", "value": <theme name or "next"\|"prev"\|"reset"> }` → `{ "ok": true, ...settings }` or 400 `{"ok": false, "reason": "rejected"}`. A successful change rewrites `[theme] name` in `config.toml` |
+| `GET /api/preferences` | `{ "theme", "keypress_sound": <bool>, "haptics": <bool> }` |
+| `POST /api/preferences` | Body must be exactly `{ "key": <key>, "value": <value> }` with `key` = `"theme.name"` (value: theme name or `"next"`\|`"prev"`\|`"reset"`) or `"keypress-sound.enabled"`\|`"haptics.enabled"` (value: `"toggle"` or a bool) → `{ "ok": true, ...settings }` or 400 `{"ok": false, "reason": "rejected"}`. A successful change rewrites the matching line in `config.toml` (`[theme] name`, or the `enabled` flag of the section, appended when the section was deleted) |
 
 **`POST /api/press/<id>`** returns HTTP 200 when the lookup succeeded: `{"ok": true}` or `{"ok": false, "reason": "failed" | "timeout" | "busy" | "unavailable"}`, plus three optional additions:
 - `"states"`: current state of every **stateful** button, taken right after the action, so the client need not wait for a poll.
@@ -348,7 +348,7 @@ one tolerated extra key — ignored; the name always comes from the file name.)
 | `http` | `url` (required), `method` (default `GET`), `headers`, exactly one of `json`/`body` (optional), `timeout` (default 10) | 2xx response |
 | `obs` | `request` (required, an obs-websocket v5 request type), `data` (optional table) | `requestStatus.result == true` |
 | `nav` | `to` = a page id \| `"back"` \| `"home"` \| `"settings"` | client-side only |
-| `preference` | `set` = `"theme.name"`, `to` = a theme name or `"next"`/`"prev"`/`"reset"` | the change was validated and `[theme] name` in `config.toml` was rewritten |
+| `preference` | `set` = `"theme.name"`, `"keypress-sound.enabled"` or `"haptics.enabled"`; `to` = a theme name or `"next"`/`"prev"`/`"reset"` (theme) or `"toggle"` (the two booleans) | the change was validated and the matching line in `config.toml` was rewritten |
 
 `tray.enabled` is
 a `config.toml` setting, not a preference: the deck cannot change it.
@@ -501,7 +501,12 @@ Files: `index.html`, `app.js`, `theme.css`, `manifest.webmanifest`, `sw.js`, and
   default application; the phone receives no editor UI, command, path or file
   contents, and no frontend changes are needed. There is no theme-editor or
   Secrets key. There is no tray or services switch on the deck; `[tray] enabled`
-  stays a `config.toml` edit. `settings-themes` is the picker itself: one `preference` key per
+  stays a `config.toml` edit. **Keypress Sound** and **Keypress Vibration** are `preference`
+  toggle keys (`to = "toggle"`): the press flips `[keypress-sound] enabled` / `[haptics] enabled`
+  in `config.toml` (the table is appended when missing; enabling the sound with no clips in the
+  folder is refused, since that would fail the next config load), and the client reads the live
+  booleans from `/api/preferences` (`TOGGLE_PREFERENCES` in `app.js`) to light the cap and print
+  `STATE: ON`/`STATE: OFF` in the sublabel. `settings-themes` is the picker itself: one `preference` key per
   installed theme plus Back, which returns to Settings through the ordinary back
   stack. Those picker keys are text-only `control-key` caps (dashed border,
   monospace read-out). No generated key uses an emoji. Each control renders a

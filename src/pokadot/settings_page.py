@@ -28,7 +28,10 @@ from .model import (
     JustAction,
     JustCheck,
     NavAction,
+    PREFERENCE_HAPTICS_NAME,
+    PREFERENCE_KEYPRESS_SOUND_NAME,
     PREFERENCE_THEME_NAME,
+    PREFERENCE_TOGGLE_VERB,
     Page,
     PreferenceAction,
     ShellAction,
@@ -45,6 +48,8 @@ THEMES_BACK_BUTTON_ID = "themes-back"
 ADB_BUTTON_ID = "settings-adb-mode"
 ADB_RECIPE = "phone-adb-mode-toggle"
 ADB_STATE_RECIPE = "phone-adb-wireless"
+KEYPRESS_SOUND_BUTTON_ID = "settings-keypress-sound"
+HAPTICS_BUTTON_ID = "settings-keypress-vibration"
 THEME_PICK_PREFIX = "settings-pick-"
 
 PORTRAIT_COLUMNS = 2
@@ -106,6 +111,17 @@ def _adb_button() -> Button:
     )
 
 
+def _toggle_button(button_id: str, label: str, preference_key: str) -> Button:
+    """One config.toml boolean on a key: the press flips it (`toggle`), and the
+    client reads the live state back from /api/preferences to light the cap and
+    print it in the sublabel."""
+    return Button(
+        id=button_id,
+        label=label,
+        action=PreferenceAction(set=preference_key, to=PREFERENCE_TOGGLE_VERB),
+    )
+
+
 def _edit_file_button(button_id: str, label: str, path: Path) -> Button:
     quoted_path = shlex.quote(str(path))
     return Button(
@@ -129,6 +145,8 @@ def settings_page(recipes: set[str] | None = None) -> Page:
     # recipe ships with the example justfile.
     if recipes is None or ADB_RECIPE in recipes:
         buttons.append(_adb_button())
+    buttons.append(_toggle_button(KEYPRESS_SOUND_BUTTON_ID, "Keypress Sound", PREFERENCE_KEYPRESS_SOUND_NAME))
+    buttons.append(_toggle_button(HAPTICS_BUTTON_ID, "Keypress Vibration", PREFERENCE_HAPTICS_NAME))
     buttons.append(
         Button(id=THEMES_BUTTON_ID, label="Themes ›", action=NavAction(to=THEMES_PAGE_ID))
     )

@@ -62,6 +62,7 @@ COLOR_VALUE = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 TABLE_HEADER = re.compile(r"^\s*\[([^\[\]]+)]\s*(?:#.*)?$")
 INLINE_THEME = re.compile(r"^\s*theme\s*=\s*\{.*\}\s*(?:#.*)?$")
 THEME_NAME_KEY = re.compile(r"^\s*(?:name|\"name\"|'name')\s*=")
+ENABLED_KEY = re.compile(r"^\s*(?:enabled|\"enabled\"|'enabled')\s*=")
 
 
 class ConfigError(Exception):
@@ -919,8 +920,8 @@ def just_recipe_names(justfile: Path) -> set[str] | None:
     return set(result.stdout.split())
 
 
-def _theme_section_bounds(lines: list[str]) -> tuple[int, int] | None:
-    """Line span of the [theme] table body, or None when there is no such table."""
+def _section_bounds(lines: list[str], name: str) -> tuple[int, int] | None:
+    """Line span of a top-level [name] table body, or None when there is none."""
     start = None
     for index, line in enumerate(lines):
         header = TABLE_HEADER.match(line)
@@ -928,7 +929,7 @@ def _theme_section_bounds(lines: list[str]) -> tuple[int, int] | None:
             continue
         if start is not None:
             return start, index
-        if header.group(1).strip() == "theme":
+        if header.group(1).strip() == name:
             start = index + 1
     return (start, len(lines)) if start is not None else None
 
@@ -951,7 +952,7 @@ def _edit_theme_text(text: str, name: str | None) -> str:
     """Set or clear [theme] name in config.toml, touching no other line."""
     lines = text.splitlines()
     assignment = f'name = "{name}"' if name is not None else None
-    bounds = _theme_section_bounds(lines)
+    bounds = _section_bounds(lines, "theme")
     if bounds is not None:
         start, end = bounds
         body = _rewrite_theme_table(lines[start:end], assignment)
@@ -980,17 +981,7 @@ def _edit_theme_text(text: str, name: str | None) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write_theme_name(config_dir: Path, name: str | None) -> None:
-    """Point config.toml at a theme (or clear [theme] name) atomically."""
-    path = config_dir / "config.toml"
-    text = _edit_theme_text(path.read_text(encoding="utf-8"), name)
-    try:
-        parsed = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        raise ConfigError("config.toml", f"invalid TOML after theme change: {error}") from error
-    theme = parsed.get("theme") or {}
-    if theme.get("name") != name:
-        raise ConfigError("config.toml", f"could not set [theme] name to '{name}'")
+def _atomic_write_config_text(path: Path, text: str) -> None:
     handle = tempfile.NamedTemporaryFile(
         "w", encoding="utf-8", dir=path.parent, prefix=".config-", suffix=".tmp", delete=False
     )
@@ -1006,3 +997,56 @@ def write_theme_name(config_dir: Path, name: str | None) -> None:
         with contextlib.suppress(OSError):
             os.unlink(handle.name)
         raise
+
+
+def write_theme_name(config_dir: Path, name: str | None) -> None:
+    """Point config.toml at a theme (or clear [theme] name) atomically."""
+    path = config_dir / "config.toml"
+    text = _edit_theme_text(path.read_text(encoding="utf-8"), name)
+    try:
+        parsed = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError("config.toml", f"invalid TOML after theme change: {error}") from error
+    theme = parsed.get("theme") or {}
+    if theme.get("name") != name:
+        raise ConfigError("config.toml", f"could not set [theme] name to '{name}'")
+    _atomic_write_config_text(path, text)
+
+
+def _edit_section_enabled(text: str, section: str, enabled: bool) -> str:
+    """Set `enabled` inside [section], touching no other line; append the table
+    when the config has none yet (a toggled-off section may have been deleted)."""
+    lines = text.splitlines()
+    assignment = f"enabled = {'true' if enabled else 'false'}"
+    bounds = _section_bounds(lines, section)
+    if bounds is not None:
+        start, end = bounds
+        rewritten: list[str] = []
+        placed = False
+        for line in lines[start:end]:
+            if not ENABLED_KEY.match(line):
+                rewritten.append(line)
+            elif not placed:
+                rewritten.append(assignment)
+                placed = True
+        if not placed:
+            rewritten.insert(0, assignment)
+        lines[start:end] = rewritten
+    else:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines += ["", f"[{section}]", assignment]
+    return "\n".join(lines) + "\n"
+
+
+def write_section_enabled(config_dir: Path, section: str, enabled: bool) -> None:
+    """Flip one [section] enabled flag in config.toml, atomically."""
+    path = config_dir / "config.toml"
+    text = _edit_section_enabled(text=path.read_text(encoding="utf-8"), section=section, enabled=enabled)
+    try:
+        parsed = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError("config.toml", f"invalid TOML after [{section}] change: {error}") from error
+    if (parsed.get(section) or {}).get("enabled") is not enabled:
+        raise ConfigError("config.toml", f"could not set [{section}] enabled to {enabled}")
+    _atomic_write_config_text(path, text)

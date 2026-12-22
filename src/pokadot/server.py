@@ -21,15 +21,21 @@ from .config import (
     just_recipe_names,
     load_config,
     theme_path,
+    write_section_enabled,
     write_theme_name,
 )
 from .flavor import make_flavor_routes
 from .frontend_sync import stale_frontend_files
 from .haptics import HapticsRunner
 from .integrations.obs import ObsIntegration
-from .keypress_sound import make_sound_routes
+from .keypress_sound import make_sound_routes, sound_files
 from .model import (
+    DEFAULT_KEYPRESS_SOUND_FOLDER,
     GENERATED_PAGE_IDS,
+    PREFERENCE_HAPTICS_NAME,
+    PREFERENCE_KEYPRESS_SOUND_NAME,
+    PREFERENCE_THEME_NAME,
+    PREFERENCE_TOGGLE_VERB,
     Button,
     Config,
     HttpAction,
@@ -62,6 +68,12 @@ SHIPPED_FRONTEND_DIR = Path(__file__).resolve().parents[2] / "frontend"
 CONFIG_POLL_SECONDS = 1.0
 POST_PRESS_RECHECK_DELAYS = (0.3, 1.0)
 SSE_KEEPALIVE_SECONDS = 15.0
+
+# Preference keys that flip one config.toml boolean, mapped to their table.
+TOGGLE_PREFERENCE_SECTIONS = {
+    PREFERENCE_KEYPRESS_SOUND_NAME: "keypress-sound",
+    PREFERENCE_HAPTICS_NAME: "haptics",
+}
 
 
 def _justfile_recipes(config_dir: Path) -> set[str]:
@@ -288,13 +300,43 @@ class App:
             self.haptics.buzz(self.config.haptics)
 
     async def apply_preference(self, key, value) -> PressResult:
-        try:
-            name = resolve_theme_change(self.config_dir, self.config.theme.name, key, value)
-            write_theme_name(self.config_dir, name)
-        except (ThemeChangeError, ConfigError):
+        if key == PREFERENCE_THEME_NAME:
+            try:
+                name = resolve_theme_change(self.config_dir, self.config.theme.name, key, value)
+                write_theme_name(self.config_dir, name)
+            except (ThemeChangeError, ConfigError):
+                return PressResult(False, "failed")
+        elif key in TOGGLE_PREFERENCE_SECTIONS:
+            if not self._apply_toggle_preference(key, value):
+                return PressResult(False, "failed")
+        else:
             return PressResult(False, "failed")
         await self.reload_after_preference()
         return PressResult(True)
+
+    def _apply_toggle_preference(self, key: str, value) -> bool:
+        """Flip (or set explicitly) one [section] enabled flag in config.toml."""
+        config_attr = "keypress_sound" if key == PREFERENCE_KEYPRESS_SOUND_NAME else "haptics"
+        current = getattr(self.config, config_attr).enabled
+        if value == PREFERENCE_TOGGLE_VERB:
+            target = not current
+        elif isinstance(value, bool):
+            target = value
+        else:
+            return False
+        # Enabling keypress sound with no clips in the folder would make the
+        # next config load fail outright, so refuse the press instead.
+        if target and key == PREFERENCE_KEYPRESS_SOUND_NAME:
+            folder = self.config.keypress_sound.folder or DEFAULT_KEYPRESS_SOUND_FOLDER
+            if not sound_files(self.config_dir / folder):
+                logger.warning("keypress sound cannot be enabled: no clips in %s", folder)
+                return False
+        try:
+            write_section_enabled(self.config_dir, TOGGLE_PREFERENCE_SECTIONS[key], target)
+        except ConfigError as error:
+            logger.warning("preference %s rejected: %s", key, error)
+            return False
+        return True
 
     async def reload_after_preference(self) -> None:
         """Re-read config.toml (a theme change just rewrote it), then push the new look."""
@@ -309,7 +351,11 @@ class App:
         await self.broadcast({"event": "settings", "data": self.settings_payload()})
 
     def settings_payload(self) -> dict:
-        return {"theme": self.config.theme.name}
+        return {
+            "theme": self.config.theme.name,
+            "keypress_sound": self.config.keypress_sound.enabled,
+            "haptics": self.config.haptics.enabled,
+        }
 
     def _schedule_post_press_recheck(self, button: Button) -> None:
         if self.state_engine is None or button.state is None:

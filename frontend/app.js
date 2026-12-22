@@ -612,8 +612,27 @@ function controlLabel(button) {
   return button.label;
 }
 
-/* A control is lit when the thing it reports is on: the active theme. A
-   cycle/next/reset key reports the current theme but is never lit. */
+/* Toggle preference keys map to a boolean in the /api/preferences payload;
+   the key lights and prints its state when that boolean is true. */
+const TOGGLE_PREFERENCES = {
+  "keypress-sound.enabled": "keypress_sound",
+  "haptics.enabled": "haptics",
+};
+
+/* null when the key is not a toggle or settings have not arrived yet;
+   otherwise its live on/off state. */
+function togglePreferenceOn(button) {
+  const preference = button.preference;
+  const settingKey = preference && TOGGLE_PREFERENCES[preference.set];
+  if (!settingKey || !state.settings) {
+    return null;
+  }
+  return Boolean(state.settings[settingKey]);
+}
+
+/* A control is lit when the thing it reports is on: the active theme, or a
+   toggle key whose config.toml flag is true. A cycle/next/reset key reports
+   the current theme but is never lit. */
 function controlOn(button) {
   const settings = state.settings || {};
   const preference = button.preference;
@@ -627,12 +646,19 @@ function controlOn(button) {
       preference.to === settings.theme
     );
   }
-  return false;
+  const toggleOn = togglePreferenceOn(button);
+  return toggleOn === null ? false : toggleOn;
 }
 
 function applyControlState(element, button) {
   element._labelSlot.textContent = controlLabel(button);
   element.classList.toggle("is-on", controlOn(button));
+  const toggleOn = togglePreferenceOn(button);
+  if (toggleOn !== null) {
+    const sublabel = toggleOn ? "STATE: ON" : "STATE: OFF";
+    element._sublabelSlot.textContent = sublabel;
+    element._sublabelSlot.hidden = false;
+  }
 }
 
 function refreshControlLabels() {
