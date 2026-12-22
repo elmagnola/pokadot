@@ -522,8 +522,9 @@ function resolveColour(value) {
 }
 
 /* The colour the ink switch must follow: an explicitly configured colour
-   wins; a control key paints a bezel blend, so resolve that; everything else
-   falls back to the theme keycap. */
+   wins; a control key resolves its computed cap (the bezel blend while on),
+   so the blend is measured rather than assumed; everything else falls back
+   to the theme keycap. */
 function effectiveCapColour(element, visualColor) {
   if (visualColor) {
     return visualColor;
@@ -607,7 +608,11 @@ function controlLabel(button) {
     if (target === "reset") {
       return "reset theme";
     }
-    return typeof target === "string" ? target : button.label;
+    if (typeof target === "string") {
+      // Theme names are file stems (lowercase); the key reads them capitalized.
+      return target.charAt(0).toUpperCase() + target.slice(1);
+    }
+    return button.label;
   }
   return button.label;
 }
@@ -659,6 +664,9 @@ function applyControlState(element, button) {
     element._sublabelSlot.textContent = sublabel;
     element._sublabelSlot.hidden = false;
   }
+  /* The on cap is a bezel blend, so the ink switch must follow the class
+     flip, not just the page render. */
+  applyCapInk(element, effectiveCapColour(element, ""));
 }
 
 function refreshControlLabels() {

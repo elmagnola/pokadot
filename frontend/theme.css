@@ -448,9 +448,10 @@ body::after {
 
 /* Settings controls: a dashed hairline bezel and a monospace read-out, so a
    tap that changes the theme can never be mistaken for a tap that runs a
-   command. */
+   command. The cap keeps the deck's primary keycap colour while the state the
+   key reports is off; the secondary bezel blend appears only on the on key, so
+   the colour itself is the state read-out. */
 .control-key {
-  --button-color: color-mix(in srgb, var(--chassis-shade) 82%, var(--keycap));
   border-style: dashed;
   border-color: var(--border-strong);
 }
@@ -460,16 +461,12 @@ body::after {
   font-size: clamp(0.85rem, 2.6vmin, 1.15rem);
   line-height: 1.25;
   letter-spacing: 0.01em;
-  text-transform: lowercase;
   opacity: 0.94;
 }
 
 .control-key.is-on {
+  --button-color: color-mix(in srgb, var(--chassis-shade) 82%, var(--keycap));
   border-color: var(--accent-live);
-}
-
-.control-key.is-on .button-label {
-  color: var(--accent-readout);
 }
 
 /* A key that needs a hold or a double tap says so, so the guard is not a

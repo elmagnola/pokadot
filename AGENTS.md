@@ -509,9 +509,15 @@ Files: `index.html`, `app.js`, `theme.css`, `manifest.webmanifest`, `sw.js`, and
   `STATE: ON`/`STATE: OFF` in the sublabel. `settings-themes` is the picker itself: one `preference` key per
   installed theme plus Back, which returns to Settings through the ordinary back
   stack. Those picker keys are text-only `control-key` caps (dashed border,
-  monospace read-out). No generated key uses an emoji. Each control renders a
-  **live value** from `/api/preferences` (`controlLabel`) and is lit (`is-on`) when
-  it reports the active theme; `refreshControlLabels` re-applies both after a
+  monospace read-out, no emoji). A control key keeps the deck's primary keycap
+  colour while its state is off; the secondary bezel blend (`is-on` in
+  `theme.css`) appears only on the key whose state is on — the active theme or
+  an enabled toggle — so the cap colour itself is the state read-out, and
+  `applyControlState` re-runs the cap-ink switch after the class flips.
+  Labels render in their natural case (theme names are file stems; `controlLabel`
+  capitalizes them for display). Each control renders a
+  **live value** from `/api/preferences` (`controlLabel`);
+  `refreshControlLabels` re-applies it after a
   preferences change or layout reload. The `preference` payload (`set`/`to`) makes the same rule work
   for a user's own `preference` key: it shows the live value, drops its
   configured icon (`applyButtonVisuals` skips icons on `.control-key`), and
