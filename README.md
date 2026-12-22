@@ -17,4 +17,5 @@ Full guide in `docs/GUIDE.md`. Arch build tools in `packaging/`
 
 ## Greetz
 Clinks - https://github.com/hunvreus/clackety
+
 Thinks - deepseek-v4.1-flash-1214
