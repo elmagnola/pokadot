@@ -29,7 +29,7 @@ You develop and test in the VM; the product runs on the Arch PC. You **cannot** 
 ## 3. Dependencies and constraints (Fixed)
 
 - **Language:** Python 3.11+. Stdlib `tomllib` for config.
-- **Runtime:** `python` and `python-aiohttp` from the Arch repos, plus **optional** `python-dbus` and `python-gobject` from the same repos for the system tray. `just` (package `just`, verified on `extra` 1.59.0-1) is required: it is the default command runner and its recipes live in `<config_dir>/justfile`. No pip packages. The server, CLI and scripts keep working without the tray packages; only `pokadot.tray` imports them.
+- **Runtime:** `python` and `python-aiohttp` from the Arch repos. The system tray is a small compiled C++ binary linked against `dbus` (a base Arch package); it needs no Python D-Bus modules. Building it needs `g++` and `pkg-config` (both in `base-devel`). `just` (package `just`, verified on `extra` 1.59.0-1) is required: it is the default command runner and its recipes live in `<config_dir>/justfile`. No pip packages. The server, CLI and scripts are pure Python; the tray is the only compiled component.
 - **No virtual environments.** The units run `/usr/bin/python3` directly.
 - **No test suite.** The former stdlib `unittest` suite was removed from the project: there is no `tests/` directory and no gate command. Verification is manual (§11).
 - **Icons:** `frontend/icons/icon.svg` is canonical (black strokes on transparent). `scripts/render-icons.sh` regenerates the committed `icon-32/48/192/512.png` from it with ImageMagick (`magick` or `convert`); rendering is build-time only; the runtime never needs an image tool.
@@ -64,7 +64,7 @@ Phone (Chrome PWA)  --http://localhost:8765-->  adb reverse (USB)  -->  PC 127.0
                                                                           |- state engine (polling checks + OBS events)
                                                                           '- HTTP API + SSE + static frontend
 
-KDE Plasma tray host  <--D-Bus session-->  pokadot-tray (optional, separate user unit)
+KDE Plasma tray host  <--D-Bus session-->  pokadot-tray-bin (optional, separate user unit, C++)
                                             |- StatusNotifierItem + dbusmenu
                                             '- systemctl --user + xdg-open
 ```
@@ -395,12 +395,59 @@ A button with no `state` is stateless.
 
 ### System tray (optional)
 
-- A **separate** user process (`src/pokadot/tray.py`, run by `pokadot-tray.service`), not a child of the server. It must outlive unchecking the server, otherwise the icon disappears and cannot re-enable it. It uses `python-dbus` and `python-gobject` (GLib main loop); the import is lazy so the server never needs them. Missing packages log an error and exit 0 (clean, so systemd does not restart-loop).
-- Owns `org.kde.StatusNotifierItem-<pid>-1`, exports `org.kde.StatusNotifierItem` at `/StatusNotifierItem` and `com.canonical.dbusmenu` at `/MenuBar`, and registers with `org.kde.StatusNotifierWatcher`. If the watcher is absent it retries every 5 s and re-registers on `NameOwnerChanged`.
-- `Status` is `Active` when `[tray] enabled = true`, `Passive` when false; the helper stays registered either way so the setting is live. `IconPixmap` is decoded from `frontend/icons/icon-48.png` and `icon-32.png` into ARGB32 network order; `IconName` is empty so hosts prefer the pixmaps. Left-click `Activate` opens the deck.
-- Menu: `Enabled` check item (id 1), separators, `Open deck` (3), `Open config` (4), `Exit` (6). The checkbox is on only when **both** `pokadot.service` and `pokadot-tunnel.service` are enabled and active; it is polled every 2 s. A click runs `systemctl --user enable --now` or `disable --now` for those two units in a background thread and refreshes the menu. The tray unit is never touched by the checkbox.
+- A **separate** user process (`src/tray/pokadot_tray.cpp`, compiled to `bin/pokadot-tray-bin`, run by `pokadot-tray.service`), not a child of the server. It must outlive unchecking the server, otherwise the icon disappears and cannot re-enable it. It is a small C++ executable linked directly against `libdbus-1`; there is no GLib, GObject, GI typelib or Python interpreter in the tray process. The binary is built by `scripts/build-tray.sh`; `bin/pokadot-tray` compiles it on first run or whenever the source is newer, then `exec`s it. The packaged install builds it at `makepkg` time and ships only the binary, so no compiler is needed at runtime.
+- Owns `org.kde.StatusNotifierItem-<pid>-1`, exports `org.kde.StatusNotifierItem` at `/StatusNotifierItem` and `com.canonical.dbusmenu` at `/MenuBar`, and registers with `org.kde.StatusNotifierWatcher`. If the watcher is absent it retries every 5 s and re-registers on `NameOwnerChanged`. The main loop is `dbus_connection_read_write_dispatch` with a 100 ms slot; config is polled at 1 s and unit state at 2 s from the same loop.
+- `Status` is `Active` when `[tray] enabled = true`, `Passive` when false; the helper stays registered either way so the setting is live. `IconPixmap` comes from the pre-generated `src/tray/tray_icons.h` (ARGB32 network order, from `icon-32.png`/`icon-48.png`); `IconName` is empty so hosts prefer the pixmaps. Left-click `Activate` opens the deck.
+- Menu: `Enabled` check item (id 1), separators, `Open deck` (3), `Open config` (4), `Exit` (6). The checkbox is on only when **both** `pokadot.service` and `pokadot-tunnel.service` are enabled and active; it is polled every 2 s. A click runs `systemctl --user enable --now` or `disable --now` for those two units in a forked child (bounded by a 30 s alarm) and refreshes the menu when it finishes. The tray unit is never touched by the checkbox.
 - `Open deck` runs `xdg-open http://localhost:<port>`. `Open config` runs `xdg-open <config_dir>/config.toml`, the same handler the deck's Edit Files keys use (the former `$VISUAL`/`$EDITOR`/editor chain is gone: a terminal editor such as `nano` cannot run without a tty, failed instantly and swallowed the fallback). `Exit` quits the tray process cleanly; the services keep running and `Restart=on-failure` does not restart a clean exit.
-- The tray reads only `port` and `tray.enabled` from the config. It never exposes button commands, URLs, checks or secrets, and it has no HTTP endpoint.
+- The tray reads only `port` and `tray.enabled` from the config, via a minimal TOML line scanner (~60 lines) that tracks `[server]`/`[tray]` sections, strips comments outside quotes and keeps last-good values on a bad edit. It never validates or exposes buttons, commands, URLs, checks or secrets, and it has no HTTP endpoint. **Regenerating the icon header:** after `scripts/render-icons.sh` changes the PNGs, run this one-off command from the repo root to refresh `src/tray/tray_icons.h` (it uses the former decoder logic; do not hand-edit the header):
+
+  ```sh
+  PYTHONPATH=src /usr/bin/python3 - <<'PY'
+  import struct, zlib
+  from pathlib import Path
+  def pix(path):
+      data = path.read_bytes(); pos = 8; w = h = ct = 0; raw = bytearray()
+      while pos + 8 <= len(data):
+          n = struct.unpack('>I', data[pos:pos+4])[0]; kind = data[pos+4:pos+8]
+          body = data[pos+8:pos+8+n]; pos += 12+n
+          if kind == b'IHDR': w, h, _, ct, _, _, _ = struct.unpack('>IIBBBBB', body)
+          elif kind == b'IDAT': raw.extend(body)
+          elif kind == b'IEND': break
+      ch = 4 if ct == 6 else 3; stride = w*ch; rows = zlib.decompress(bytes(raw)); out = bytearray(w*h*4)
+      prev = bytes(stride); p = 0
+      for y in range(h):
+          f = rows[p]; p += 1; row = bytearray(rows[p:p+stride]); p += stride
+          for i in range(stride):
+            a = row[i-ch] if i >= ch else 0; b = prev[i]; c = prev[i-ch] if i >= ch else 0
+            if f == 1: row[i] = (row[i]+a) & 255
+            elif f == 2: row[i] = (row[i]+b) & 255
+            elif f == 3: row[i] = (row[i]+((a+b)>>1)) & 255
+            elif f == 4:
+              q = a+b-c; pa, pb, pc = abs(q-a), abs(q-b), abs(q-c)
+              row[i] = (row[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+          for x in range(w):
+            px = row[x*ch:x*ch+3]; out[(y*w+x)*4:(y*w+x)*4+4] = bytes((255 if ch == 3 else row[x*ch+3], *px))
+          prev = bytes(row)
+      return w, h, bytes(out)
+  icons = [(n, pix(Path('frontend/icons')/n)) for n in ('icon-32.png','icon-48.png')]
+  lines = ['/* Generated from frontend/icons/icon-32.png and icon-48.png.',
+           ' * Regenerate with the command in AGENTS.md. ARGB32, network order. */',
+           '#pragma once', '#include <stdint.h>',
+           'struct TrayIcon { const char *name; int32_t width; int32_t height; const uint8_t *pixels; };', '']
+  for name, (w,h,d) in icons:
+      ident = 'tray_icon_'+name.split('-')[1].split('.')[0]
+      lines.append(f'static const uint8_t {ident}[{len(d)}] = {{')
+      for i in range(0,len(d),16): lines.append('  '+','.join(str(b) for b in d[i:i+16])+',')
+      lines += ['};', '']
+  lines += ['static const struct TrayIcon TRAY_ICONS[] = {']
+  for name,(w,h,d) in icons:
+      ident = 'tray_icon_'+name.split('-')[1].split('.')[0]
+      lines.append(f'  {{"{name}", {w}, {h}, {ident}}},')
+  lines += ['};', f'static const int TRAY_ICON_COUNT = {len(icons)};', '']
+  Path('src/tray/tray_icons.h').write_text('\n'.join(lines))
+  PY
+  ```
 
 ---
 
@@ -480,10 +527,9 @@ src/pokadot/          server, config loader, state engine, integrations/
                       bare-name media route helper flavor.py and keypress_sound.py use
   frontend_sync.py    stale-frontend detection shared by the server and `pokadot status`
   cli.py              the `pokadot` CLI implementation
-  tray.py             optional KDE tray process entry point
-  tray_dbus.py        StatusNotifierItem + dbusmenu service
-  tray_icon.py        PNG -> ARGB32 icon pixmap
-  tray_systemd.py     systemctl + xdg-open helpers
+src/tray/            the compiled C++ tray process (see §7)
+  pokadot_tray.cpp    StatusNotifierItem + dbusmenu over libdbus, config scan, icon pixmaps
+  tray_icons.h        generated ARGB32 icon bytes (regenerate per §7)
   backup.py           config dir .tar.gz snapshot + manifest verification
   integrations/base.py  the integration interface (§7)
   integrations/obs.py   obs-websocket v5 client
@@ -502,7 +548,8 @@ scripts/              doctor.sh, tunnel.sh, lib.sh, render-icons.sh
 systemd/              unit templates (server, tunnel, tray)
 bin/pokadot         wrapper that sets PYTHONPATH; `start`/`stop`/`toggle`/`uninstall` are bash
                     subcommands (see below), everything else is the Python CLI
-bin/pokadot-tray    wrapper that runs `python -m pokadot.tray`
+bin/pokadot-tray    wrapper that builds `bin/pokadot-tray-bin` on demand, then execs it
+bin/pokadot-tray-bin  compiled C++ tray binary (generated, gitignored, not in the source tarball)
 bin/pokadot start    one-step installer: `init` when config/units are missing, then enable + start
 bin/pokadot stop     disable + stop all user services
 bin/pokadot toggle   toggle services (start if stopped, stop if running)
@@ -511,7 +558,7 @@ README.md           short user-facing overview (three paragraphs, links to docs/
 docs/GUIDE.md       the full user guide: install, schema, justfile, themes, backup, packaging, tray
 ```
 
-Every file under `src/pokadot/` is stdlib + `aiohttp`, except the optional `python-dbus` + `python-gobject` import in `tray_dbus.py` (loaded lazily by `tray.py`). `bin/pokadot` sets `PYTHONPATH=src` and runs `/usr/bin/python3 -m pokadot.cli`. `--config-dir` is accepted before or after the subcommand (the wrapper strips a leading
+Every file under `src/pokadot/` is stdlib + `aiohttp`. `keypress_sound.py` imports `aiohttp` and `static.py` only inside `make_sound_routes()` so importing `config.py` (and every CLI command) does not load the HTTP stack — this keeps non-server processes small. The tray is not under `src/pokadot/`; it is C++ (§7). `bin/pokadot` sets `PYTHONPATH=src` and runs `/usr/bin/python3 -m pokadot.cli`. `--config-dir` is accepted before or after the subcommand (the wrapper strips a leading
 `--config-dir PATH`/`--config-dir=PATH` and re-injects it, so the bash and Python subcommands
 behave the same) and defaults to `$pokadot_CONFIG_DIR` or `~/.config/pokadot`. A bare
 `pokadot --help` prints the bash service subcommands first, then the Python CLI help.
@@ -522,13 +569,13 @@ behave the same) and defaults to `$pokadot_CONFIG_DIR` or `~/.config/pokadot`. A
 
 **Tunnel (`scripts/tunnel.sh` + `pokadot-tunnel.service`):** loop that waits for a device, applies `adb reverse tcp:PORT tcp:PORT` idempotently, waits for disconnect, repeats. Survives unplug, phone reboot and `adb kill-server`; honors `ANDROID_SERIAL`; reads PORT through the Python config code, not by parsing TOML in shell. It picks one transport per pass — Wi-Fi when there is one (the phone is off the cable), otherwise USB — so a mode switch (`phone-adb-mode-toggle`) changes the answer and the next pass follows it without a service restart. **Auto-launch is ON by default** (the user asked for the deck to open on the phone when the cable is plugged in; set `[tunnel] autolaunch = false` to stop it). With `[tunnel] autolaunch = true` the script runs `adb shell am start -a android.intent.action.VIEW -d http://localhost:PORT`, which resolves to the phone's default browser; the PWA cannot launch itself. Do not interfere with `scrcpy`.
 
-**Units:** all three are user units, `After=graphical-session.target`, `PartOf=graphical-session.target`, `Restart=on-failure`, `ExecStart=/usr/bin/python3 ...` with `PYTHONPATH=@REPO_ROOT@/src` substituted at render time; `bin/pokadot start` renders and enables them on first run. `pokadot-tray.service` also sets `StartLimitIntervalSec=60`/`StartLimitBurst=5` so a missing optional dependency cannot loop forever.
+**Units:** all three are user units, `After=graphical-session.target`, `PartOf=graphical-session.target`, `Restart=on-failure`. The server and tunnel use `ExecStart=/usr/bin/python3 ...` with `PYTHONPATH=@REPO_ROOT@/src` substituted at render time; the tray uses `ExecStart=@REPO_ROOT@/bin/pokadot-tray-bin`. `bin/pokadot start` renders and enables them on first run. `pokadot-tray.service` also sets `StartLimitIntervalSec=60`/`StartLimitBurst=5` so a missing optional dependency cannot loop forever.
 
-**Packaging (`packaging/`):** `PKGBUILD`, `pokadot.install` and `release.sh`. The package is `arch=(any)`, `depends` = `python`, `python-aiohttp`, `just`, `android-tools`, `optdepends` = `python-dbus`, `python-gobject`, `pipewire`, `libnotify`, `ydotool`, `qt6-tools`. **`source=("${pkgname}-${pkgver}.tar.gz")` with a real `sha256sums`** — the build never reads the checkout, so the package is reproducible from the tarball alone. The version has one home: `__version__` in `src/pokadot/__init__.py` (also printed by `pokadot --version`). `packaging/release.sh` is the one command after any edit: it reads `__version__`, writes `pkgver`/`pkgrel` into the PKGBUILD (`--bump major|minor|patch` bumps `__version__` first and resets pkgrel to 1; `--rel N` sets pkgrel for a packaging-only change), packs the checkout into `packaging/pokadot-<pkgver>.tar.gz` (excluding `packaging/`, `backups/`, `.git`, `__pycache__`, `*.pyc`; `--sort=name --owner=0 --group=0 --numeric-owner`, `gzip -n`, prefix `pokadot-<pkgver>/`), prunes older source tarballs/src packages, runs `updpkgsums` (a `'SKIP'` placeholder is written first because updpkgsums rejects an empty array), writes `.SRCINFO` (`makepkg --printsrcinfo`) and emits the distributable bundle `pokadot-<pkgver>-<pkgrel>.src.tar.gz` (`makepkg --source`: PKGBUILD + .SRCINFO + .install + source tarball). `--build` also runs `makepkg -f` and leaves the `.pkg.tar.zst`; `makepkg -si` installs it. For an external/AUR upload, point `source` at a release URL (a commented line in the PKGBUILD shows the form) and rerun `updpkgsums`. `release.sh` never touches the user's `~/.config/pokadot` or the built packages of earlier versions.
+**Packaging (`packaging/`):** `PKGBUILD`, `pokadot.install` and `release.sh`. The package is `arch=(x86_64)` (it ships a compiled tray binary), `depends` = `python`, `python-aiohttp`, `just`, `android-tools`, `dbus`, `makedepends` = `gcc`, `pkgconf`, `optdepends` = `pipewire`, `libnotify`, `ydotool`, `qt6-tools`. `build()` runs `scripts/build-tray.sh` in `$srcdir`; `package()` ships the resulting `bin/pokadot-tray-bin` and deletes `src/tray/` from the installed tree so the wrapper never rebuilds at runtime. **`source=("${pkgname}-${pkgver}.tar.gz")` with a real `sha256sums`** — the build never reads the checkout, so the package is reproducible from the tarball alone. The version has one home: `__version__` in `src/pokadot/__init__.py` (also printed by `pokadot --version`). `packaging/release.sh` is the one command after any edit: it reads `__version__`, writes `pkgver`/`pkgrel` into the PKGBUILD (`--bump major|minor|patch` bumps `__version__` first and resets pkgrel to 1; `--rel N` sets pkgrel for a packaging-only change), packs the checkout into `packaging/pokadot-<pkgver>.tar.gz` (excluding `packaging/`, `backups/`, `.git`, `__pycache__`, `*.pyc`; `--sort=name --owner=0 --group=0 --numeric-owner`, `gzip -n`, prefix `pokadot-<pkgver>/`), prunes older source tarballs/src packages, runs `updpkgsums` (a `'SKIP'` placeholder is written first because updpkgsums rejects an empty array), writes `.SRCINFO` (`makepkg --printsrcinfo`) and emits the distributable bundle `pokadot-<pkgver>-<pkgrel>.src.tar.gz` (`makepkg --source`: PKGBUILD + .SRCINFO + .install + source tarball). `--build` also runs `makepkg -f` and leaves the `.pkg.tar.zst`; `makepkg -si` installs it. For an external/AUR upload, point `source` at a release URL (a commented line in the PKGBUILD shows the form) and rerun `updpkgsums`. `release.sh` never touches the user's `~/.config/pokadot` or the built packages of earlier versions.
 
 `package()` copies from `$srcdir/pokadot-$pkgver`: the tree to `/usr/lib/pokadot`, the three units **rendered against `/usr/lib/pokadot`** into `/usr/lib/systemd/user/`, the two launchers into `/usr/share/applications/` and the icon into `/usr/share/icons/hicolor/192x192/apps/`, plus `/usr/bin/pokadot` and `/usr/bin/pokadot-tray` as symlinks into `/usr/lib/pokadot/bin/` (`bin/pokadot` and `bin/pokadot-tray` resolve symlinks with `readlink -f` before deriving `repo_root`). Nothing is written to a user's home at install time: pacman runs as root and the config, units and services belong to the user who runs `pokadot start`. The `.install` script only prints: `post_install` gives the `pokadot start`/`validate`/`doctor`/`url` sequence plus the ADB and USB-debugging steps, `post_upgrade` reminds the user to restart the units and run `update-frontend`, `pre_remove`/`post_remove` tell the user to run `pokadot uninstall [--purge]` and how to remove leftover user units. Clean-removal hygiene: the packaged units and launchers live in pacman-owned directories, `init` skips rendering a unit or writing a launcher when the packaged one exists (`SYSTEM_UNIT_DIR` in `cli.py`, `SYSTEM_APPLICATIONS_DIR`/`SYSTEM_ICON_DIR` in `desktop.py`), `scripts/lib.sh`'s `pokadot_unit_installed` accepts a unit in `/usr/lib/systemd/user`, and `pokadot uninstall` ends with `sudo pacman -R pokadot` when it ran from `/usr/lib/pokadot`. `backups/` and the checkout-only tooling are not packaged.
 
-**`scripts/doctor.sh`** (targets the Arch PC; in the VM it reports findings without failing for impossible checks): session type and `WAYLAND_DISPLAY`/`DISPLAY`/`XDG_RUNTIME_DIR`/`DBUS_SESSION_BUS_ADDRESS` in `systemctl --user show-environment`; `ydotool` installed, `ydotool.service` running and the user in `input` *in the current session* (`id`; needs re-login); `/dev/uinput` permissions; `pw-play` (or `paplay`); `just` on PATH; `adb` present and device authorized; Python ≥ 3.11 and `aiohttp` importable; `python-dbus`/`python-gobject` importable and the tray unit enabled/running when `[tray] enabled = true`; config validates; server listening and tunnel mapping present. Prints actionable fixes, never applies them.
+**`scripts/doctor.sh`** (targets the Arch PC; in the VM it reports findings without failing for impossible checks): session type and `WAYLAND_DISPLAY`/`DISPLAY`/`XDG_RUNTIME_DIR`/`DBUS_SESSION_BUS_ADDRESS` in `systemctl --user show-environment`; `ydotool` installed, `ydotool.service` running and the user in `input` *in the current session* (`id`; needs re-login); `/dev/uinput` permissions; `pw-play` (or `paplay`); `just` on PATH; `adb` present and device authorized; Python ≥ 3.11 and `aiohttp` importable; tray binary present or buildable from source and the tray unit enabled/running when `[tray] enabled = true`; config validates; server listening and tunnel mapping present. Prints actionable fixes, never applies them.
 
 ---
 
@@ -553,7 +600,8 @@ Verification is manual:
 1. `./bin/pokadot validate` — config loads, every error named with its key path.
 2. `./bin/pokadot doctor` — environment findings (label expected VM failures: `adb` absent, `ydotool.service` inactive, no config dir, nothing listening).
 3. Foreground smoke: `./bin/pokadot run` (or `--config-dir` throwaway), then curl `/api/layout`, `/api/state`, `POST /api/press/<id>`, and open the deck in a browser: grid renders, presses work, states follow, hot-reload swaps the layout.
-4. The manual check list in §12 for anything needing the real PC, phone or tray.
+4. Tray smoke: `./scripts/build-tray.sh` compiles cleanly; `./bin/pokadot-tray --config-dir <throwaway>` registers with the session watcher, and `gdbus`/`dbus-send` read back the SNI properties and the dbusmenu tree; a config edit flips `Status` within a second.
+5. The manual check list in §12 for anything needing the real PC, phone or tray.
 
 If an automated suite is ever reintroduced, the rules that applied to the old one still hold: hermetic (throwaway config dir under `$TMPDIR` via `pokadot_CONFIG_DIR`, harmless commands only, never the real `~/.config/pokadot/`, `ydotool`, `adb`, `systemctl`, OBS or the session D-Bus); a fake in-process obs-websocket server for the OBS client; a private `dbus-daemon` + fake StatusNotifierWatcher and a fake `systemctl` for the tray and the bash subcommands; a headless browser for frontend smoke.
 
@@ -571,7 +619,7 @@ Build in this order; each step ends with the gate below. Gate reports are chat m
 6. Integrations: interface, `http`, `obs`.
 7. Ops: CLI, tunnel, units, `doctor.sh`, README, example config.
 8. Frontend smoke check in a browser.
-9. System tray: `[tray]`, tray unit, StatusNotifierItem + dbusmenu, icon regeneration.
+9. System tray: `[tray]`, tray unit, compiled C++ StatusNotifierItem + dbusmenu, icon header regeneration.
 
 **Gate report after each change:**
 1. `./bin/pokadot validate` result, and `scripts/doctor.sh` output (labeling expected VM failures).
@@ -621,7 +669,7 @@ Build in this order; each step ends with the gate below. Gate reports are chat m
 
 **Keypress haptics, hardware pass:** the user confirmed on the Android 14 phone that 25 and 50 ms are too short to feel and 100 ms and up buzz, so `DEFAULT_HAPTICS_DURATION_MS` moved from 25 to 100 (`examples/config.toml`, `docs/config-examples.toml` and the schema/field reference here follow). Two §6 gaps were closed in the same round: `haptics.vibrate()` now resolves one serial when `serial` is empty and the direct adb call fails with `more than one device/emulator` (Wi-Fi `:` transport first, else USB, matching `scripts/tunnel.sh`) and retries once, and a `pokadot haptics [--duration MS]` subcommand loads the config, prints the gate, `duration_ms`, `serial`, `bypass_settings`, the exact argv and the adb result, and fires one buzz for calibration. The gate and the `{enabled}` payload are unchanged. Verified: `compileall` and `node --check` clean; `pokadot haptics` against the attached phone (100 ms and 250 ms felt by the user, 25 and 50 ms not); fresh `init` writes `duration_ms = 100`; validation probes unchanged.
 
-**Tray Open config:** the tray's `Open config` item did nothing on a real desktop. `tray_systemd.open_file` tried `$VISUAL`, then `$EDITOR`, then `kate`/`kwrite`/`gedit`/`xdg-open`, and `_spawn` reports success as soon as `Popen` returns — so a terminal editor (`EDITOR=nano` in the session environment) started, printed "Standard output is not a terminal" and exited 1, the fallback chain was never reached, and nothing appeared. The chain is gone: `tray_systemd.open_target` runs `xdg-open` on the URL or path, exactly like the deck's Edit Files keys (§8), and `open_url`/`open_file` collapsed into it.
+**Tray Open config:** the tray's `Open config` item did nothing on a real desktop. The old `tray_systemd.open_file` tried `$VISUAL`, then `$EDITOR`, then `kate`/`kwrite`/`gedit`/`xdg-open`, and reported success as soon as `Popen` returned — so a terminal editor (`EDITOR=nano` in the session environment) started, printed "Standard output is not a terminal" and exited 1, the fallback chain was never reached, and nothing appeared. The chain is gone: the tray runs `xdg-open` on the URL or path, exactly like the deck's Edit Files keys (§8). The C++ rewrite preserves this behavior.
 
 **Config backup/restore:** `backup-config`/`restore-config` (new `backup.py`) snapshot and restore the whole config dir as a .tar.gz with a `pokadot-backup.toml` manifest at the root carrying sha256 + size for every file; restore verifies the manifest and every member before writing and prompts `[y/N]` before overwriting an existing config dir (secrets.toml included, archive and restored file both 0600). Verified against a throwaway config dir: round trip is byte-identical, `frontend.bak-*` is skipped, and tampered content, same-size edits, unlisted files, a missing manifest, a missing file, a `../` manifest entry, a plain tar and a non-gzip file are all rejected before anything is written.
 
@@ -632,6 +680,8 @@ Build in this order; each step ends with the gate below. Gate reports are chat m
 **Deployment prep (packaging + generic examples):** the project is prepared for distribution to other users. One example config: `examples/config.toml` is the only shipped config (the personal deck, `examples/starter.toml`, `docs/config-examples.toml` and the `init --preset personal|portable` machinery are gone). Its active buttons work on a fresh install and touch nothing — `hello` (`notice = true` output dialog), `notify` (notify-send), `run-5s` (detach + tracked), `fail-demo` (red flash), `touch-file` (just state check), `http-demo` (GET the server's own `/api/status`), `go-sounds` → a soundboard page with `play-slam`, and Settings — and a commented **Boilerplate** block carries the rest: inline bash, `pos`/`span`, `confirm`, process/command checks, `ydotool` hotkeys, webhooks, OBS actions and `obs` state, `preference` keys, `min_interval`/`on_repeat`, the KDE `mic` button. Machine-specific example scripts were dropped (`dictate-*`, `gsr-*`, `system-update`, `play-airhorn` and the recipes that wrapped them); `hello.sh` was added, `play-slam.sh` now plays the shipped `sounds/slam.ogg` relative to the config dir, and the shipped example selects the `studio` theme with `[tunnel] autolaunch = true` (flipped from false at the user's request so a fresh install opens the deck on the phone when plugged in), `[tray] enabled = true`, 15%/40% flavor and 0.6 keypress volume. Arch packaging lives in `packaging/` (§9 "Packaging"): `PKGBUILD` + `pokadot.install`, installs to `/usr/lib/pokadot`, ships the units/launchers in pacman-owned directories, and the install script prints the ADB and phone USB-debugging instructions. `pokadot init` now reports ADB presence, whether a phone is connected/authorized and the USB-debugging steps (`_report_adb` in `cli.py`); `doctor.sh` gained the same hint when no device is attached. `packaging/release.sh` (see §9 Packaging) makes the release repeatable: it packs the checkout into the PKGBUILD's source tarball, syncs `pkgver`/`pkgrel` from `__version__`, refreshes `sha256sums`/`.SRCINFO` and emits `pokadot-<pkgver>-<pkgrel>.src.tar.gz`, which was verified to build in an empty directory with `makepkg` alone. Verified: `makepkg` builds `pokadot-0.1.0-1-any.pkg.tar.zst`; extracted package's `init` + `validate` + foreground `run` on a throwaway config dir (ports remapped) press `hello`/`run-5s`/`fail-demo`/`touch-file`/`http-demo` ok, `tracked` and `just` states follow, and the `.install` functions print as intended. Not verified: an actual `pacman -U`/`-R` cycle (no root in the VM), the packaged unit/launcher skip paths (they key off `/usr/lib/systemd/user` and `/usr/share/applications`, which only exist after a real install), and the `notify` button (needs a session bus notification daemon).
 
 **Instant keypress sound:** the keypress cue was already triggered synchronously on `pointerdown` (before the POST), but playback went through a pool of preloaded `HTMLAudioElement`s whose `play()` could still wait on the element's buffer or media-pipeline startup — the 28 preloads (14 clips × 2 voices) queue through the browser's per-origin connection limit over the adb tunnel — so the click landed tens to hundreds of ms after the tap and read as "after the press registered". Clips are now fetched once at layout load and decoded into in-memory `AudioBuffer`s, played as one-shot `BufferSource` nodes: playback starts from decoded samples with no per-press network or element cost. The `Audio`-element pool, its voice cycling and the `visibilitychange` healing (`setupKeypressSoundRecovery`) are removed — decoded buffers cannot be lost to sleep. The shared `AudioContext` is created lazily and resumed on the first gesture and on any press while not running. Verified: `node --check` clean. Not verified on the real phone: the VM has no audio output (§2).
+
+**Memory footprint triage and C++ tray:** the user reported ~100 MB while idle. Measurement showed the server at ~45 MB RSS / ~40 MB PSS and the Python tray at ~50 MB RSS, together ~95 MB. Two root causes: (1) `config.py` imported `keypress_sound`, which imported `aiohttp.web` via `static.py` at module level, so the tray and every CLI command loaded the whole HTTP stack (~15 MB RSS) they never use — `make_sound_routes()` now imports `aiohttp` and `static` locally, dropping the tray to ~35 MB and making CLI commands much lighter; (2) the tray's `python-dbus` + `python-gobject`/GI stack cost another ~20 MB. With the user's approval the tray was rewritten as a small C++ binary (`src/tray/pokadot_tray.cpp`, §7) linked directly to `libdbus-1`, with a minimal two-key TOML scanner and pre-generated ARGB32 icon bytes. It is ~4.8 MB RSS at idle, so server + tray is now ~50 MB (about half the original). Parity was preserved for SNI registration/retry, `Status`, pixmaps, the six-item dbusmenu, 1 s config hot-reload, 2 s unit polling, forked `systemctl` toggle, `xdg-open` deck/config, clean exit on SIGINT/SIGTERM and `Exit`. `python-dbus`/`python-gobject` are no longer optional dependencies. The package became `arch=(x86_64)` with a `build()` step (§9); `bin/pokadot-tray` compiles on demand in a checkout, while the packaged unit execs the prebuilt binary. Verified in the VM: `gdbus`/`dbus-send` readback of all SNI properties (including both pixmaps, correct ARGB32 bytes) and the complete dbusmenu tree, `RegisteredStatusNotifierItems` on the live Plasma watcher, `Status` flipping Active/Passive on a config edit with last-good retention on a bad edit, stable ~4.8 MB RSS, `makepkg` producing a working x86_64 package with the binary and rendered unit. Not verified: icon appearance and real menu clicks in Plasma, and the toggle's actual `systemctl` effect (no services enabled in the VM).
 
 The rounds above are a historical log of how the project got here; they reference the former unittest suite, which was later removed (§11). Where a round contradicts a section above, the section above wins.
 
@@ -647,7 +697,7 @@ The rounds above are a historical log of how the project got here; they referenc
 7. Press a sound button and confirm audio. Then tap keys: each press plays one of the clips in `sounds/keypress/` at random, and a clip dropped into that folder joins the rotation without a restart. With `[haptics]` enabled, confirm the same press buzzes the phone: `./bin/pokadot haptics` first (Android 12+ only; `adb shell cmd -l | grep vibr` names the service if it is missing), then a deck press. Disable `[keypress-sound]` or `[haptics]` and confirm the buzz stops, and that a phone in silent/DND still buzzes while `bypass_settings = true`.
 8. For OBS, uncomment the `obs` buttons in the Boilerplate block of `config.toml` (and the `[integrations.obs]` section), set `secrets.toml`, press Record and confirm the label flips to "STOP REC"; switch scenes and confirm the key states follow.
 9. With hotkey buttons: `systemctl --user enable --now ydotool.service`, re-login for `input`, confirm a hotkey works.
-10. Install `python-dbus` and `python-gobject`, set `[tray] enabled = true`, save, and confirm the KDE tray icon appears within a second without restarting anything.
+10. Set `[tray] enabled = true`, save, and confirm the KDE tray icon appears within a second without restarting anything (no optional Python packages needed).
 11. Right-click the tray icon: toggle Enabled off and on; confirm `pokadot.service` and `pokadot-tunnel.service` stop/start and the checkbox follows. Open deck opens the browser; Open config opens `config.toml`; Exit removes the icon and leaves the services running.
 12. Start `pokadot-tray.service` again (or run `./bin/pokadot start`); confirm the icon returns.
 13. Unplug and replug the phone; confirm the tunnel re-applies and the deck reconnects on its own.

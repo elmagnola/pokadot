@@ -8,8 +8,7 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-Environment=PYTHONPATH=@REPO_ROOT@/src
-ExecStart=/usr/bin/python3 -m pokadot.tray
+ExecStart=@REPO_ROOT@/bin/pokadot-tray-bin
 Restart=on-failure
 RestartSec=5
 

@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from aiohttp import web
-
-from .static import serve_bare_file
+if TYPE_CHECKING:
+    from aiohttp import web
 
 SOUND_CONTENT_TYPES = {
     ".ogg": "audio/ogg",
@@ -40,6 +40,10 @@ def sound_files(folder: Path) -> list[str]:
 
 
 def make_sound_routes(sound_folder: SoundFolder) -> list[web.RouteDef]:
+    from aiohttp import web
+
+    from .static import serve_bare_file
+
     async def api_sound(request: web.Request) -> web.StreamResponse:
         return serve_bare_file(sound_folder(), SOUND_CONTENT_TYPES, request.match_info["name"])
 

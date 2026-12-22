@@ -68,10 +68,10 @@ the services so the server picks up the restored config.
 
 Pokadot needs **ADB** on the PC and **USB debugging** on the phone. Nothing works without both.
 
-From the Arch repos you need `python` (3.11+), `python-aiohttp`, `just` and `android-tools`. Optional: `python-dbus` and `python-gobject` for the system tray, `pipewire`/`pipewire-pulse` for sound buttons, `libnotify` for the notification example, `ydotool` for hotkeys, `qt6-tools` for the example KDE mic button.
+From the Arch repos you need `python` (3.11+), `python-aiohttp`, `just` and `android-tools`. The system tray is a small compiled C++ binary linked against `dbus` (both are base Arch packages); it needs no Python D-Bus modules. Optional: `pipewire`/`pipewire-pulse` for sound buttons, `libnotify` for the notification example, `ydotool` for hotkeys, `qt6-tools` for the example KDE mic button.
 
 ```bash
-sudo pacman -S python python-aiohttp just android-tools pipewire pipewire-pulse ydotool python-dbus python-gobject
+sudo pacman -S python python-aiohttp just android-tools pipewire pipewire-pulse ydotool
 ```
 
 ### Phone setup (do this first)
@@ -100,8 +100,8 @@ instructions and the commands below.
 
 ```bash
 ./packaging/release.sh --build   # pack the checkout, refresh checksums/.SRCINFO, then makepkg
-cd packaging && makepkg -si      # build and install pokadot-<ver>-<rel>-any.pkg.tar.zst
-# or install a built package:  sudo pacman -U pokadot-0.1.0-1-any.pkg.tar.zst
+cd packaging && makepkg -si      # build and install pokadot-<ver>-<rel>-x86_64.pkg.tar.zst
+# or install a built package:  sudo pacman -U pokadot-0.1.0-1-x86_64.pkg.tar.zst
 
 pokadot start                    # as your normal user: init + enable and start the services
 pokadot doctor
@@ -140,8 +140,7 @@ the rest in Python. `--config-dir PATH` works before or after the subcommand.
 missing it runs `init` first, then reloads the systemd user manager and enables and starts the
 server, tunnel and tray units. An existing config is never overwritten, so running it again is
 just a restart. The tunnel unit needs `adb` and a USB phone; the server unit does not. The tray
-unit exits quietly when `python-dbus`/`python-gobject` are missing; otherwise it stays running and
-hides its icon while `[tray] enabled` is false (it defaults to true).
+unit stays running and hides its icon while `[tray] enabled` is false (it defaults to true).
 
 `init` alone still works if you want to set things up without starting anything. It creates
 `~/.config/pokadot/` from the examples, copies the default frontend, the shipped themes, the
@@ -187,7 +186,7 @@ port = 8765
 autolaunch = true                 # open the deck on the phone after remapping
 
 [tray]
-enabled = true                    # show a KDE system tray icon; needs python-dbus + python-gobject
+enabled = true                    # show a KDE system tray icon
 
 [theme]
 name = "studio"                   # which file in themes/ to apply
@@ -326,11 +325,11 @@ active theme.
 
 ## System tray
 
-`[tray] enabled` defaults to true, which shows a KDE StatusNotifierItem; set it to false to hide the icon. It needs the optional
-`python-dbus` and `python-gobject` packages. `pokadot start` installs and starts
-`pokadot-tray.service`; the helper keeps running while the setting is false, so flipping the
-setting in `config.toml` shows or hides the icon within a second. For a foreground run, use
-`./bin/pokadot-tray` (or `python -m pokadot.tray`).
+`[tray] enabled` defaults to true, which shows a KDE StatusNotifierItem; set it to false to hide the icon.
+`pokadot start` installs and starts `pokadot-tray.service`; the helper keeps running while the
+setting is false, so flipping the setting in `config.toml` shows or hides the icon within a second.
+For a foreground run, use `./bin/pokadot-tray`; the wrapper builds `bin/pokadot-tray-bin` from
+`src/tray/pokadot_tray.cpp` on first run or whenever the source changes.
 
 Right-click the icon for:
 
@@ -510,8 +509,7 @@ older than the server. `./bin/pokadot status` says `frontend: stale (...)`;
 `./bin/pokadot update-frontend` backs it up and copies the new files. Then fully close and reopen
 the installed PWA, because a plain refresh can keep the old page alive.
 
-If the tray icon is missing, check that `[tray] enabled = true`, that `python-dbus` and
-`python-gobject` are installed, and that `pokadot-tray.service` is running:
+If the tray icon is missing, check that `[tray] enabled = true` and that `pokadot-tray.service` is running:
 `journalctl --user -u pokadot-tray -f` shows the reason. If you chose Exit in the menu, start it
 again with `systemctl --user start pokadot-tray.service`.
 
@@ -524,10 +522,13 @@ Commands and secrets never leave the server. An integration implements `start`, 
 `src/pokadot/integrations/base.py` and registers in `App._connect_integrations`; OBS is a full
 example, a hand-rolled obs-websocket v5 client over aiohttp.
 
-The tray is a separate user process (`src/pokadot/tray.py`, `tray_dbus.py`, `tray_icon.py`,
-`tray_systemd.py`) that exports `org.kde.StatusNotifierItem` and a `com.canonical.dbusmenu` menu
-over the session bus. Its PNGs are rendered from the canonical `frontend/icons/icon.svg` by
-`scripts/render-icons.sh` (needs ImageMagick at build time only).
+The tray is a separate user process, a small C++ binary (`src/tray/pokadot_tray.cpp`, built by
+`scripts/build-tray.sh`) that exports `org.kde.StatusNotifierItem` and a `com.canonical.dbusmenu`
+menu over the session bus using libdbus. It reads only `port` and `[tray] enabled` from
+`config.toml` and embeds its icon pixels, so it needs neither Python nor a running server. Its
+PNGs are rendered from the canonical `frontend/icons/icon.svg` by `scripts/render-icons.sh`
+(ImageMagick, build time only); regenerating them also requires regenerating
+`src/tray/tray_icons.h` (see AGENTS.md).
 
 There is no automated test suite; verification is manual (`validate`, `doctor`, a foreground
 smoke run, and the check list in `AGENTS.md`). The full contract, frontend rules and build order

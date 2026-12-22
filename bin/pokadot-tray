@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Run the pokadot tray from a checkout without installing anything.
+# The compiled binary is built on first run (or when its source changes).
 set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)"
-export PYTHONPATH="${repo_root}/src${PYTHONPATH:+:${PYTHONPATH}}"
-exec /usr/bin/python3 -m pokadot.tray "$@"
+binary="${repo_root}/bin/pokadot-tray-bin"
+source_file="${repo_root}/src/tray/pokadot_tray.cpp"
+if [[ ! -x "$binary" ]] || { [[ -f "$source_file" ]] && [[ "$source_file" -nt "$binary" ]]; }; then
+  "${repo_root}/scripts/build-tray.sh" >&2
+fi
+exec "$binary" "$@"

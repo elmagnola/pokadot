@@ -91,6 +91,7 @@ tar -C "${repo_root}" \
   --exclude='./.git' \
   --exclude='__pycache__' \
   --exclude='*.pyc' \
+  --exclude='./bin/pokadot-tray-bin' \
   --exclude='*.pkg.tar.zst' \
   --sort=name --owner=0 --group=0 --numeric-owner \
   --transform "s,^\.,pokadot-${version}," \
@@ -121,8 +122,8 @@ printf '    %s\n' \
   "pokadot.install                     pacman post-install/remove messages" \
   "pokadot-${version}-${pkgrel}.src.tar.gz   all of the above in one file"
 if [ "${build}" -eq 1 ]; then
-  printf '    pokadot-%s-%s-any.pkg.tar.zst   install with: sudo pacman -U <file>\n' "${version}" "${pkgrel}"
+  printf '    pokadot-%s-%s-x86_64.pkg.tar.zst   install with: sudo pacman -U <file>\n' "${version}" "${pkgrel}"
 else
   printf '\n    build it with: cd %s && makepkg -si\n' "${here}"
 fi
-printf '    lint it with:  namcap PKGBUILD && namcap pokadot-%s-%s-any.pkg.tar.zst\n' "${version}" "${pkgrel}"
+printf '    lint it with:  namcap PKGBUILD && namcap pokadot-%s-%s-x86_64.pkg.tar.zst\n' "${version}" "${pkgrel}"

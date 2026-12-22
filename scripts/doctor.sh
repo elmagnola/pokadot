@@ -149,11 +149,11 @@ PY
 )"
 if [[ "${tray_enabled}" == "true" ]]; then
   ok "tray enabled in config.toml"
-  if /usr/bin/python3 -c 'import dbus, gi' 2>/dev/null; then
-    ok "python-dbus and python-gobject importable"
+  if [[ -x "${repo_root}/bin/pokadot-tray-bin" || -f "${repo_root}/src/tray/pokadot_tray.cpp" ]]; then
+    ok "tray binary present (or buildable from source)"
   else
-    fail "python-dbus and/or python-gobject missing; the tray cannot start"
-    fix "pacman -S python-dbus python-gobject"
+    fail "tray binary and source are both missing; the tray cannot start"
+    fix "reinstall pokadot"
   fi
   if systemctl --user is-enabled --quiet pokadot-tray.service 2>/dev/null; then
     ok "pokadot-tray.service is enabled"

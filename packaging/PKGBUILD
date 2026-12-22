@@ -13,7 +13,7 @@ pkgname=pokadot
 pkgver=0.1.0
 pkgrel=1
 pkgdesc="Self-hosted touchscreen deck for justfile recipes, shell commands, webhooks and OBS"
-arch=(any)
+arch=(x86_64)
 url="https://example.invalid/pokadot"
 license=(MIT)
 depends=(
@@ -21,10 +21,13 @@ depends=(
   'python-aiohttp'
   'just'
   'android-tools'
+  'dbus'
+)
+makedepends=(
+  'gcc'
+  'pkgconf'
 )
 optdepends=(
-  'python-dbus: KDE system tray icon'
-  'python-gobject: KDE system tray icon'
   'pipewire: sound buttons (pw-play)'
   'libnotify: desktop notification example (notify-send)'
   'ydotool: hotkey buttons'
@@ -34,7 +37,12 @@ install=pokadot.install
 options=(!strip)
 
 source=("${pkgname}-${pkgver}.tar.gz")
-sha256sums=('3b48c5523aa56ed0a47e8fbadf143bf33df08749c31d62d68ebcc7c2fb64f963')
+sha256sums=('194545250bdef1286431d01962de5b931ab7157d568ad6859bc28321210d7f16')
+
+build() {
+  cd "${srcdir}/${pkgname}-${pkgver}"
+  ./scripts/build-tray.sh
+}
 
 package() {
   local src="${srcdir}/${pkgname}-${pkgver}"
@@ -43,12 +51,14 @@ package() {
   for dir in bin src frontend examples scripts sounds flavor systemd; do
     cp -r "${src}/${dir}" "${pkgdir}/usr/lib/pokadot/"
   done
+  rm -rf "${pkgdir}/usr/lib/pokadot/src/tray"
   find "${pkgdir}/usr/lib/pokadot" -name '__pycache__' -type d -prune -exec rm -rf {} +
   find "${pkgdir}/usr/lib/pokadot" -name '*.py[co]' -delete
 
   find "${pkgdir}/usr/lib/pokadot" -type d -exec chmod 755 {} +
   find "${pkgdir}/usr/lib/pokadot" -type f -exec chmod 644 {} +
-  chmod 755 "${pkgdir}/usr/lib/pokadot/bin/pokadot" "${pkgdir}/usr/lib/pokadot/bin/pokadot-tray"
+  chmod 755 "${pkgdir}/usr/lib/pokadot/bin/pokadot" "${pkgdir}/usr/lib/pokadot/bin/pokadot-tray" \
+    "${pkgdir}/usr/lib/pokadot/bin/pokadot-tray-bin"
   find "${pkgdir}/usr/lib/pokadot/scripts" "${pkgdir}/usr/lib/pokadot/examples/scripts" \
     -name '*.sh' -exec chmod 755 {} +
 

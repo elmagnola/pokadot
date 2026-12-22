@@ -372,6 +372,9 @@ pokadot_remove_config_dir() {
 pokadot_start_units() {
   local unit failed=()
   for unit in "${POKADOT_UNITS[@]}"; do
+    # A unit that hit StartLimitBurst stays unstartable until its failed state
+    # is cleared, so `pokadot start` must be able to recover on its own.
+    systemctl --user reset-failed "$unit" >/dev/null 2>&1 || true
     if systemctl --user enable --now "$unit"; then
       say "    started  $unit"
     else
