@@ -144,8 +144,9 @@ uint64_t config_stamp(const std::string &dir) {
 }
 
 std::string config_dir_from_args(int argc, char **argv) {
-  const char *override = getenv("pokadot_CONFIG_DIR");
-  if (!override || !*override) override = getenv("POKADOT_CONFIG_DIR");
+  // POKADOT_CONFIG_DIR is canonical; the lower-case spelling is a legacy alias.
+  const char *override = getenv("POKADOT_CONFIG_DIR");
+  if (!override || !*override) override = getenv("pokadot_CONFIG_DIR");
   std::string dir = (override && *override) ? override : std::string(getenv("HOME") ? getenv("HOME") : "") + "/.config/pokadot";
   if (!dir.empty() && dir.front() == '~') {
     const char *home = getenv("HOME");

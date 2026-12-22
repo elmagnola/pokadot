@@ -25,7 +25,7 @@ from .config import (
 )
 from .flavor import make_flavor_routes
 from .frontend_sync import stale_frontend_files
-from .haptics import HapticsRunner, haptics_enabled
+from .haptics import HapticsRunner
 from .integrations.obs import ObsIntegration
 from .keypress_sound import make_sound_routes
 from .model import (
@@ -284,7 +284,7 @@ class App:
 
     def buzz(self) -> None:
         """Start the phone's motor on the press itself, not after the action answers."""
-        if haptics_enabled(self.config):
+        if self.config.haptics.enabled:
             self.haptics.buzz(self.config.haptics)
 
     async def apply_preference(self, key, value) -> PressResult:

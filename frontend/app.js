@@ -180,14 +180,12 @@ function applyFlavorSettings() {
   }
 }
 
-/* One switch turns the keypress cue off: the buzz follows the sound, and its own
-   `[haptics] enabled` gates it on top (AGENTS.md §6). Chrome Android honours it
-   here; Firefox has no Vibration API, so the server buzzes over adb instead. */
+/* Haptics are independent of the keypress sound: `[haptics] enabled` is the
+   only switch (AGENTS.md §6). Chrome Android honours it here; Firefox has no
+   Vibration API, so the server buzzes over adb instead. */
 function hapticsEnabled() {
   const layout = state.layout || {};
-  return Boolean(
-    layout.haptics && layout.haptics.enabled && layout.keypress_sound && layout.keypress_sound.enabled
-  );
+  return Boolean(layout.haptics && layout.haptics.enabled);
 }
 
 function vibrate(pattern) {

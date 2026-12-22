@@ -2,7 +2,7 @@
 
 Pokadot's core function is executing arbitrary commands (by default named recipes from the local justfile via `just`; `type = "shell"` runs inline `bash -c`) on a Linux PC triggered by HTTP requests. Because executing commands from a web server carries inherent risk of Remote Code Execution (RCE), the application relies on an intentionally restrictive threat model:
 
-1. **Intended Environment:** A single-user Linux workstation connecting to a primary Android phone via a physical USB cable using an `adb reverse` port tunnel.
+1. **Intended Environment:** A single-user Linux workstation connecting to a primary Android phone via a physical USB cable using an `adb reverse` port tunnel. The optional wireless-ADB switch moves the phone's adb transport onto Wi-Fi, which breaks the "USB only" assumption (see *Where It Falls Short*, item 5).
 2. **Assumed Attacker:** A malicious website visited in the PC's browser, another app on the phone, another local user or a sandboxed desktop app that can reach loopback, or someone who forwards the port by accident.
 3. **Pairing Secret:** One random token in `<config_dir>/token` (mode 0600) is the only credential. There are no accounts and no login page; `pokadot pair` delivers a one-time login URL to the phone's browser, which then keeps a cookie for a year.
 
@@ -41,7 +41,7 @@ Pokadot's core function is executing arbitrary commands (by default named recipe
 **Verdict: Sufficient for its narrowly defined use case — loopback, one paired browser, one user — with explicit limits below.**
 
 #### Where It Is Sufficient:
-- **Against external LAN attackers:** The port is not exposed on any network interface, attackers on the same Wi-Fi network cannot connect directly, and accidental port forwarding now meets a token-protected API instead of an unauthenticated one.
+- **Against external LAN attackers:** The port is not exposed on any network interface, attackers on the same Wi-Fi network cannot connect directly, and accidental port forwarding now meets a token-protected API instead of an unauthenticated one. This holds while the phone is on USB; in wireless-ADB mode the *phone's* adbd is on the LAN and the deck's traffic rides on it (item 5 below).
 - **Against passive drive-by web attacks on the PC:** Strict `Host` validation, `Origin` checking, the JSON `Content-Type` requirement and the pairing cookie prevent ordinary web pages from triggering the deck.
 - **Against other apps on the phone:** A different Android app has no cookie, so it cannot call `/api/*` even though `adb reverse` exposes the port to the whole device. Only an explicitly chosen browser package (Firefox or Chrome by default) receives the login URL.
 - **Against local multi-user and sandboxed access:** Another user account, Flatpak/Electron app or browser extension without the cookie cannot push buttons.
@@ -53,7 +53,8 @@ Pokadot's core function is executing arbitrary commands (by default named recipe
 2. **Cookies are not isolated by port.** Another `localhost` server that the paired browser visits can receive this cookie and replay it. Keep the rest of your loopback services trustworthy.
 3. **Tunnel-down window on the phone.** While the tunnel is down, an app listening on the same port on the phone can capture the URL if it is launched again; the one-time delivery and explicit browser package limit this, but do not treat the USB tunnel as a confidential channel.
 4. **Traffic is plain HTTP.** The token travels in a URL once and in a cookie thereafter, unencrypted over the tunnel. This design is not sufficient for LAN, Wi-Fi, Tailscale or a reverse proxy.
-5. **Rotation is manual.** There is no expiry, revocation list or per-device credential; deleting the token file invalidates every paired browser at once.
+5. **Wireless ADB puts the transport on the LAN, unencrypted.** The server itself never leaves loopback, but the optional **Switch Wireless/USB Mode** Settings key (`phone-adb-mode-toggle`, shipped in `examples/justfile`) runs `adb tcpip 5555`. That is the legacy ADB transport: it has no TLS (Android 11+'s *Wireless debugging* pairing is a different, encrypted protocol and is not used), so the phone's adbd listens on its Wi-Fi address and the forwarded deck — plain HTTP, including the pairing cookie on every request — crosses the LAN readable and injectable by anyone on that network. adbd still requires an authorized RSA key, so a new host needs the phone's confirmation, but a passive sniffer needs nothing. Use USB on untrusted networks and switch back with `adb usb`. Nothing on the PC side changes: `adb reverse` still delivers to `127.0.0.1`.
+6. **Rotation is manual.** There is no expiry, revocation list or per-device credential; deleting the token file invalidates every paired browser at once.
 
 ---
 
@@ -63,6 +64,6 @@ Already implemented from the earlier recommendation to add a token/cookie: the t
 
 Further hardening, if the threat model ever changes:
 
-1. **Do not expose the port beyond loopback.** If remote access is truly needed, put it behind an authenticated TLS proxy and treat this token as only one layer.
+1. **Do not expose the port beyond loopback.** If remote access is truly needed, put it behind an authenticated TLS proxy and treat this token as only one layer. The same applies to the phone side: keep ADB on USB on networks you do not control.
 2. **Rotate after sharing a backup or a screen:** delete `<config_dir>/token`, restart the server and pair again.
 3. **Consider a Unix domain socket (if a native PC client is ever added):** file permissions would enforce user-level isolation more strongly than a TCP loopback port.

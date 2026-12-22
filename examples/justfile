@@ -54,7 +54,8 @@ play-sound file:
 # Alternates the phone between ADB-over-USB and ADB-over-Wi-Fi; the script
 # prints each step for the Settings notice dialog. `phone-adb-wireless` is "on"
 # while the phone answers on a Wi-Fi transport. The Settings page adds a key for
-# this recipe automatically when it exists here.
+# this recipe automatically when it exists here. Wi-Fi mode is legacy, unencrypted
+# `adb tcpip` (see docs/GUIDE.md, Security): stay on USB on untrusted networks.
 phone-adb-mode-toggle:
   #!/usr/bin/env bash
   exec scripts/phone-adb-mode-toggle.sh

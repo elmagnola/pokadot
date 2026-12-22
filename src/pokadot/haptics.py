@@ -18,8 +18,8 @@ When `serial` is empty and the direct call fails with more than one transport
 attached, one serial is resolved (Wi-Fi first, then USB, as `scripts/tunnel.sh`
 does) and the call is retried once.
 
-The cue is gated on both `[keypress-sound] enabled` and `[haptics] enabled`, so
-one switch turns the whole keypress feedback off.
+Haptics are independent of `[keypress-sound]`: `[haptics] enabled` is the only
+switch, so buzz-only (volume 0 or no sound table) works.
 """
 
 from __future__ import annotations
@@ -27,17 +27,13 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from .model import Config, Haptics
+from .model import Haptics
 
 logger = logging.getLogger(__name__)
 
 ADB_BINARY = "adb"
 HAPTICS_TIMEOUT_SECONDS = 5
 MULTI_DEVICE_ERROR = "more than one device/emulator"
-
-
-def haptics_enabled(config: Config) -> bool:
-    return config.keypress_sound.enabled and config.haptics.enabled
 
 
 def vibrate_args(settings: Haptics, serial: str | None = None) -> list[str]:

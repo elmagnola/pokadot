@@ -1,11 +1,13 @@
 # Pokadot Guide
 
-A small Python server sits on your Linux PC. Your phone opens it as a web page over a USB `adb reverse` tunnel, so the deck is always a thumb away and nothing is exposed to the network. Press a button and the PC does the work: plays a sound, runs a recipe from your justfile, toggles OBS, calls a webhook. Buttons can also watch the world back — a process, a command's exit code, OBS's recording flag — and change colour while the thing is live.
+A small Python server sits on your Linux PC. Your phone opens it as a web page over a USB `adb reverse` tunnel, so the deck is always a thumb away and the server itself never listens on your network. Press a button and the PC does the work: plays a sound, runs a recipe from your justfile, toggles OBS, calls a webhook. Buttons can also watch the world back — a process, a command's exit code, OBS's recording flag — and change colour while the thing is live.
 
 No venv, no Docker, no build step. `config.toml` describes the deck; plain HTML/CSS/JS describes how it looks. The server binds `127.0.0.1` only and pairs one browser with a random token: run `pokadot pair` once after setup, and again after rotating the token. The cookie keeps the deck working across restarts.
 
+Commands here are written `pokadot …`. From a checkout without installing the package, run `./bin/pokadot …` instead — it is the same program.
+
 ```
-Phone (Chrome PWA) --localhost:8765--> adb reverse (USB) --> PC 127.0.0.1:8765
+Phone (PWA in Firefox for Android or Chrome) --localhost:8765--> adb reverse (USB) --> PC 127.0.0.1:8765
 pokadot (Python, aiohttp)
 ```
 
@@ -15,10 +17,10 @@ pokadot (Python, aiohttp)
 Every active button in it works on a fresh install and touches nothing on the system:
 
 ```bash
-./bin/pokadot init      # copy the example config, justfile, scripts, themes and frontend
-./bin/pokadot validate
-./bin/pokadot start
-./bin/pokadot pair      # pair Firefox or Chrome on the phone over adb
+pokadot init      # copy the example config, justfile, scripts, themes and frontend
+pokadot validate
+pokadot start
+pokadot pair      # pair Firefox or Chrome on the phone over adb
 ```
 
 It ships a greeting that shows its output in a dialog (`notice = true`), a desktop notification,
@@ -38,34 +40,16 @@ touch workflow.
 Useful desktop commands:
 
 ```bash
-./bin/pokadot pair                 # pair Firefox or Chrome on the phone over adb
-./bin/pokadot open                 # open the deck in your browser
-./bin/pokadot logs                 # last 80 journal entries across all three units
-./bin/pokadot logs -f -n 150       # follow logs
-./bin/pokadot themes               # marks the theme [theme] name selects
-./bin/pokadot backup-config        # save the whole config dir to a .tar.gz in this directory
-./bin/pokadot restore-config FILE  # verify a backup and restore it into ~/.config/pokadot
+pokadot pair                 # pair Firefox or Chrome on the phone over adb
+pokadot open                 # open the deck in your browser
+pokadot logs                 # last 80 journal entries across all three units
+pokadot logs -f -n 150       # follow logs
+pokadot themes               # marks the theme [theme] name selects
+pokadot backup-config        # save the whole config dir to a .tar.gz in this directory
+pokadot restore-config FILE  # verify a backup and restore it into ~/.config/pokadot
 ```
 
-Logs may contain command stderr; redact them before sharing. To adopt the visual and accessibility changes in an existing installation, run `./bin/pokadot update-frontend`, then fully close and reopen the PWA. Your frontend is backed up first.
-
-### Backup and restore
-
-`./bin/pokadot backup-config` packs everything you can customise — `config.toml`, `secrets.toml`,
-`themes/`, `flavor/`, `sounds/`, `justfile`, `scripts/`, `frontend/` and `assets/` — into
-`pokadot-backup-<host>-<timestamp>.tar.gz` in the current directory (pass a path to name it
-yourself). The archive is created with mode 0600 because `secrets.toml` travels inside it in
-plain text; timestamped `frontend.bak-*` copies and the pairing `token` are left out. After a
-restore into a fresh config, start the server and run `pokadot pair`.
-
-The archive carries a `pokadot-backup.toml` manifest at its root: format name, version, creation
-time, host, and a sha256 plus size for every file. `./bin/pokadot restore-config FILE` checks that
-manifest and every checksum before touching anything, and rejects an archive with a missing,
-malformed or mismatching manifest, an unlisted file, or a path that would escape the config
-directory. If the config directory already has files it asks `Overwrite with the backup? [y/N]`
-(`--yes` skips the question); matching files are replaced and unrelated files are left alone.
-`secrets.toml` is restored with mode 0600. Run `./bin/pokadot validate` afterwards, and restart
-the services so the server picks up the restored config.
+Logs may contain command stderr; redact them before sharing. To adopt the visual and accessibility changes in an existing installation, run `pokadot update-frontend`, then fully close and reopen the PWA. Your frontend is backed up first.
 
 ## Install
 
@@ -126,6 +110,9 @@ reminder before removal, and `post_upgrade` reminds you to restart the services.
 
 ### From the checkout
 
+No install step is needed: `./bin/pokadot` runs straight from the checkout (the commands in this
+guide are written `pokadot`; add the `./bin/` prefix when you have not installed the package).
+
 ```bash
 ./bin/pokadot start    # first run: init, then enable and start the user services
 ./bin/pokadot stop     # disable and stop the services (config and units stay)
@@ -163,7 +150,7 @@ The server creates `~/.config/pokadot/token` on first start. The tunnel still op
 "Not paired: run `pokadot pair`". Pair once and it stays paired for a year.
 
 ```bash
-./bin/pokadot pair
+pokadot pair
 ```
 
 `pair` sends a one-time login URL over adb, feeding it to `adb shell` over stdin so the token never
@@ -175,8 +162,8 @@ handshake. Use the browser's menu → **Add to Home screen** to install it.
 To skip the search, pick one:
 
 ```bash
-./bin/pokadot pair --browser firefox    # Firefox for Android
-./bin/pokadot pair --browser chrome     # Chrome
+pokadot pair --browser firefox    # Firefox for Android
+pokadot pair --browser chrome     # Chrome
 ```
 
 `--browser firefox` also tries the F-Droid Firefox build. For any other browser, pass its exact
@@ -189,26 +176,45 @@ line names the real cause. Check `adb devices` says `device` and that `pokadot-t
 running. To test a launch without the token, run
 `printf "am start -a android.intent.action.VIEW -d 'http://localhost:<port>/' -p org.mozilla.fenix\n" | adb shell`.
 
-For a desktop browser, run `./bin/pokadot url` and paste the printed URL into that browser once. The
+For a desktop browser, run `pokadot url` and paste the printed URL into that browser once. The
 token lives only in `~/.config/pokadot/token` (mode 0600) and in that URL — never in `config.toml`. To
 rotate, delete the token file, restart the server and pair the browsers again.
 
 `init` (and `pokadot start`) also drops two **KDE application-menu entries** into
 `~/.local/share/applications/`: *Pokadot Toggle* (start or stop the services) and *Pokadot
 Uninstall*, with the app icon. They call this checkout by absolute path, so if you move the repo run
-`./bin/pokadot desktop` to re-point them (or `./bin/pokadot desktop --remove`). They appear in
+`pokadot desktop` to re-point them (or `pokadot desktop --remove`). They appear in
 Kicker/KRunner under their names, and you can add either to the panel as a shortcut. A packaged
 install ships the same entries in `/usr/share/applications`, so `init` leaves them to pacman.
 
-To stop everything, `./bin/pokadot stop` disables the services. `./bin/pokadot uninstall` also
+To stop everything, `pokadot stop` disables the services. `pokadot uninstall` also
 deletes the unit files and the launcher entries; `--purge` deletes `~/.config/pokadot/` without
 asking, `--keep-config` skips the prompt. Packages are yours to remove.
+
+## Backup and restore
+
+`pokadot backup-config` packs everything you can customise — `config.toml`, `secrets.toml`,
+`themes/`, `flavor/`, `sounds/`, `justfile`, `scripts/`, `frontend/` and `assets/` — into
+`pokadot-backup-<host>-<timestamp>.tar.gz` in the current directory (pass a path to name it
+yourself). The archive is created with mode 0600 because `secrets.toml` travels inside it in
+plain text; timestamped `frontend.bak-*` copies and the pairing `token` are left out. After a
+restore into a fresh config, start the server and run `pokadot pair`.
+
+The archive carries a `pokadot-backup.toml` manifest at its root: format name, version, creation
+time, host, and a sha256 plus size for every file. `pokadot restore-config FILE` checks that
+manifest and every checksum before touching anything, and rejects an archive with a missing,
+malformed or mismatching manifest, an unlisted file, or a path that would escape the config
+directory. If the config directory already has files it asks `Overwrite with the backup? [y/N]`
+(`--yes` skips the question); matching files are replaced and unrelated files are left alone.
+`secrets.toml` is restored with mode 0600. Run `pokadot validate` afterwards, and restart
+the services so the server picks up the restored config.
 
 ## Configure
 
 `~/.config/pokadot/config.toml` is validated on load and hot-reloaded about a second after you
 save. A bad edit is rejected with the exact key path, and the last good config keeps running. Keep
-the directory elsewhere by setting `pokadot_CONFIG_DIR` or passing `--config-dir`.
+the directory elsewhere by setting `POKADOT_CONFIG_DIR` or passing `--config-dir` (the lower-case
+`pokadot_CONFIG_DIR` is accepted as a legacy alias; pick one and stay with it).
 
 Next to it lives `~/.config/pokadot/justfile` — the recipe file every command button runs
 through. `just` reads it fresh on every press, so recipe edits apply instantly with no reload;
@@ -334,10 +340,11 @@ destructive button. `[page.button.appearance.<on|off|unknown>]` overrides `label
 the grid in config order; `pos = [row, col]` and `span = [rows, cols]` place them by hand.
 
 A `color` is either a hex literal or the name of a theme colour (`accent_live`, `accent_focus`,
-`accent_readout`, `on`, `error`, `chassis`, `chassis_shade`, `keycap`, `keycap_pressed`,
-`underglow`, `underglow_core`). A name follows the active palette, so `color = "accent_live"`
-restyles with the theme while a literal hex looks the same in every theme — use the name for a
-state colour you want the theme to own.
+`accent_readout`, `on`, `error`, `chassis`, `chassis_shade`, `keycap`, `keycap_pressed`). The two
+legacy underglow names (`underglow`, `underglow_core`) are still accepted but paint nothing — the
+underglow was retired, so do not reach for them in a new config. A name follows the active
+palette, so `color = "accent_live"` restyles with the theme while a literal hex looks the same in
+every theme — use the name for a state colour you want the theme to own.
 
 ## Settings on the phone
 
@@ -354,7 +361,9 @@ works on a fresh install and can never be edited away:
 - **Switch Wireless/USB Mode** — appears when your justfile defines `phone-adb-mode-toggle`
   (the shipped example does): one tap moves the phone between ADB-over-USB and ADB-over-Wi-Fi,
   the key lights while the phone is on Wi-Fi, and the press shows the recipe's step-by-step
-  output in a message dialog so a failed negotiation says why
+  output in a message dialog so a failed negotiation says why. Wi-Fi mode uses the legacy,
+  unencrypted `adb tcpip 5555`: while it is on, the ADB session and the deck's plain-HTTP traffic
+  cross your Wi-Fi in the clear. See **Security** below; stay on USB on networks you do not trust
 - **Back** returns to the page you came from
 
 The Settings, Edit Files and Themes pages are two columns in portrait and six in landscape, so
@@ -385,8 +394,7 @@ active theme.
 `[tray] enabled` defaults to true, which shows a KDE StatusNotifierItem; set it to false to hide the icon.
 `pokadot start` installs and starts `pokadot-tray.service`; the helper keeps running while the
 setting is false, so flipping the setting in `config.toml` shows or hides the icon within a second.
-For a foreground run, use `./bin/pokadot-tray`; the wrapper builds `bin/pokadot-tray-bin` from
-`src/tray/pokadot_tray.cpp` on first run or whenever the source changes.
+For a foreground run, use `pokadot-tray` (from a checkout, `./bin/pokadot-tray`).
 
 Right-click the icon for:
 
@@ -395,13 +403,13 @@ Right-click the icon for:
 - **Open config** — opens `config.toml` with `xdg-open`, the same handler the deck's Edit Files
   keys use.
 - **Exit** — quits the tray helper. The services keep running; start it again with
-  `systemctl --user start pokadot-tray.service` or `./bin/pokadot start`.
+  `systemctl --user start pokadot-tray.service` or `pokadot start`.
 
 The tray helper re-reads `config.toml` every second; an
 invalid edit is logged and the last good settings stay in effect. KDE may put a newly registered
 item in the hidden-items popup (the tray arrow); open System Tray Settings → Entries and set
 `pokadot` to Always Visible if you want it pinned. To stop the helper process entirely, use
-`systemctl --user disable --now pokadot-tray.service` (or `./bin/pokadot stop`).
+`systemctl --user disable --now pokadot-tray.service` (or `pokadot stop`).
 
 ## The look
 
@@ -421,13 +429,15 @@ chassis_shade = "#b8babc"         # darker chassis shade at the bottom
 accent_live = "#9c4826"           # live ring and top rail
 accent_focus = "#2f6f6b"          # armed/focus ring and bottom rail
 accent_readout = "#e0c48a"        # LCD readout text
-underglow = "#b07a5a"             # kept for theme compatibility; paints nothing
-underglow_core = "#e0c48a"        # kept for theme compatibility; paints nothing
 keycap = "#1f2124"                # keycap body for buttons without their own colour
 keycap_pressed = "#63483c"        # flat fill while the key is pressed
 on = "#cf8a5f"                    # active key: border and a 14% fill wash
 error = "#a83c34"                 # failed press flash
 ```
+
+Two more names, `underglow` and `underglow_core`, are still accepted in a theme file so an old
+copy does not fail to load, but the underglow they coloured was retired and they paint nothing.
+The shipped themes still carry them for compatibility; leave them out of new themes.
 
 Every key is optional: a theme file may set three colours and nothing else, and anything it omits
 keeps the `theme.css` default. Names describe the role (`accent_live`, `keycap_pressed`...), not
@@ -501,10 +511,11 @@ tunnel — with `adb shell cmd vibrator_manager synced -f oneshot 100`, which ne
 Chrome Android vibrates from the page instead. `duration_ms` (1 to 1000, default 100) is the buzz
 length, `serial` pins one adb device when several are attached, and `bypass_settings` (default
 true) keeps the buzz alive in silent and Do Not Disturb. Run `pokadot haptics` (optionally with
-`--duration MS`) to fire one buzz and check the gate, argv and adb result. The buzz follows the sound: both
-`[keypress-sound] enabled` and `[haptics] enabled` must be true, and deleting either section turns
-the cue off. Presses are silent while the phone is disconnected from adb, and the first failure is
-logged once instead of on every tap.
+`--duration MS`) to fire one buzz and check the settings, argv and adb result. Haptics are
+independent of the keypress sound: `[haptics] enabled` alone decides, so you can buzz with no
+sound (delete the `[keypress-sound]` section or set its `volume` to 0) and silence the buzz while
+keeping the click. Presses are silent while the phone is disconnected from adb, and the first
+failure is logged once instead of on every tap.
 
 The stacking order is:
 
@@ -533,6 +544,22 @@ This stops other phone apps, other local users and sandboxed processes from push
 not stop processes running as you or root, nor another `localhost` page in a paired browser (cookies
 are not port-scoped), and it is not enough for a LAN, VPN or reverse proxy. Keep it on loopback.
 
+Two more limits are worth knowing, because neither is covered by "it binds loopback":
+
+- **The phone is a shared port.** `adb reverse` makes `localhost:<port>` on the phone reach the
+desktop. Other apps on the phone cannot call `/api/*` without the cookie, but while the tunnel is
+down another app can bind that port and answer instead — the browser then talks to that app, and a
+`pokadot pair` run in that window would hand it the login URL and the token in it. Treat the
+tunnel as a transport, not a trusted one, and pair while the tunnel is up.
+- **Wireless ADB is not encrypted.** The optional **Switch Wireless/USB Mode** key runs
+  `adb tcpip 5555`, the legacy ADB transport with no TLS (Android 11+'s *Wireless debugging*
+  pairing is a different, encrypted protocol and is not what this uses). In that mode the phone's
+  adbd listens on its Wi-Fi address, and the forwarded deck — plain HTTP, with the pairing cookie
+  on every request — crosses your network in the clear, readable and injectable by anyone on the
+  same Wi-Fi. ADB still asks for an authorised key, so a new host needs your confirmation on the
+  phone, but a passive sniffer needs nothing. Stay on USB on networks you do not control; the
+  Settings key switches back (`adb usb`) and the tunnel re-maps on its own.
+
 ## Host notes
 
 **Sound.** `pw-play <file>` plays through PipeWire. Getting that sound into OBS needs a virtual
@@ -555,16 +582,16 @@ button in the Boilerplate block to use it.
 ## When something is wrong
 
 ```bash
-./bin/pokadot validate      # check config.toml without starting the server
-./bin/pokadot doctor        # session env, ydotool, audio, adb, python, tray, tunnel
-./bin/pokadot status        # server up? tunnel up? clients? OBS?
+pokadot validate      # check config.toml without starting the server
+pokadot doctor        # session env, ydotool, audio, adb, python, tray, tunnel
+pokadot status        # server up? tunnel up? clients? OBS?
 journalctl --user -u pokadot.service -f
 ```
 
 If the deck says "Not paired: run `pokadot pair`", the API is up but this browser has no cookie:
 run `pokadot pair` (or paste the URL from `pokadot url`), then come back to the page. `pokadot
 status` says "up … but not paired" in the same case. An install whose frontend predates this message
-needs `./bin/pokadot update-frontend` and a full PWA reopen before it can show it. If `pair` itself
+needs `pokadot update-frontend` and a full PWA reopen before it can show it. If `pair` itself
 fails, see **Pair the phone (first run)** above.
 
 If the phone says "disconnected, retrying", check that `adb devices` reports `device` (not
@@ -572,8 +599,8 @@ If the phone says "disconnected, retrying", check that `adb devices` reports `de
 unplug and replug.
 
 If a frontend change does nothing — even after a restart — your `~/.config/pokadot/frontend/` is
-older than the server. `./bin/pokadot status` says `frontend: stale (...)`;
-`./bin/pokadot update-frontend` backs it up and copies the new files. Then fully close and reopen
+older than the server. `pokadot status` says `frontend: stale (...)`;
+`pokadot update-frontend` backs it up and copies the new files. Then fully close and reopen
 the installed PWA, because a plain refresh can keep the old page alive.
 
 If the tray icon is missing, check that `[tray] enabled = true` and that `pokadot-tray.service` is running:
@@ -585,20 +612,10 @@ again with `systemctl --user start pokadot-tray.service`.
 The phone talks to a small JSON API: `/api/login` sets the pairing cookie, which every other `/api/*`
 route requires. `/api/layout` carries pages and buttons, `/api/state` and `/api/events` (SSE) carry
 live state, `/api/press/<id>` runs a button, `/api/preferences` holds the current theme,
-`/api/sound/<name>` serves the keypress clip, and `/api/status` is for the CLI.
-Commands and secrets never leave the server. An integration implements `start`, `stop`,
-`run_action`, `subscribe_states` (plus optional `refresh` and `status`) in
-`src/pokadot/integrations/base.py` and registers in `App._connect_integrations`; OBS is a full
-example, a hand-rolled obs-websocket v5 client over aiohttp.
+`/api/sound/<name>` serves the keypress clip, and `/api/status` is for the CLI. Commands and
+secrets never leave the server.
 
-The tray is a separate user process, a small C++ binary (`src/tray/pokadot_tray.cpp`, built by
-`scripts/build-tray.sh`) that exports `org.kde.StatusNotifierItem` and a `com.canonical.dbusmenu`
-menu over the session bus using libdbus. It reads only `[tray] enabled` from
-`config.toml` and embeds its icon pixels, so it needs neither Python nor a running server. Its
-PNGs are rendered from the canonical `frontend/icons/icon.svg` by `scripts/render-icons.sh`
-(ImageMagick, build time only); regenerating them also requires regenerating
-`src/tray/tray_icons.h` (see AGENTS.md).
-
-There is no automated test suite; verification is manual (`validate`, `doctor`, a foreground
-smoke run, and the check list in `AGENTS.md`). The full contract, frontend rules and build order
-live in `AGENTS.md`.
+The tray is a separate helper program: it exports `org.kde.StatusNotifierItem` and a
+`com.canonical.dbusmenu` menu over the session bus, reads only `[tray] enabled` from
+`config.toml`, and embeds its icon, so it needs neither Python nor a running server. It is started
+by `pokadot-tray.service` and keeps running whether or not the icon is shown.

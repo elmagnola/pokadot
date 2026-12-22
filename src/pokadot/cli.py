@@ -31,7 +31,7 @@ from .config import (
     themes_dir,
 )
 from .frontend_sync import stale_frontend_files
-from .haptics import haptics_enabled, vibrate, vibrate_args
+from .haptics import vibrate, vibrate_args
 from .model import MAX_HAPTICS_DURATION_MS
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -394,10 +394,7 @@ def cmd_haptics(args: argparse.Namespace) -> int:
             print(f"error: duration must be 1..{MAX_HAPTICS_DURATION_MS}", file=sys.stderr)
             return 1
         settings = replace(settings, duration_ms=args.duration)
-    gate = haptics_enabled(config)
     print(f"haptics: {'enabled' if settings.enabled else 'disabled'}")
-    print(f"keypress-sound: {'enabled' if config.keypress_sound.enabled else 'disabled'}")
-    print(f"gate: {'on' if gate else 'off'}")
     print(f"duration_ms: {settings.duration_ms}")
     print(f"serial: {settings.serial or '(auto)'}")
     print(f"bypass_settings: {settings.bypass_settings}")
@@ -688,14 +685,16 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     if not script.exists():
         print(f"error: {script} is missing", file=sys.stderr)
         return 1
-    environment = dict(os.environ, pokadot_CONFIG_DIR=str(_config_dir(args)))
+    environment = dict(os.environ, POKADOT_CONFIG_DIR=str(_config_dir(args)))
     return subprocess.run(["bash", str(script)], env=environment, check=False).returncode
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pokadot", description="pokadot control tool")
     parser.add_argument("--version", action="version", version=f"pokadot {__version__}")
-    parser.add_argument("--config-dir", default=os.environ.get("pokadot_CONFIG_DIR"), help="config directory (default: ~/.config/pokadot)")
+    # No env default here: _config_dir falls back to config.default_config_dir(),
+    # which is the one place that reads POKADOT_CONFIG_DIR.
+    parser.add_argument("--config-dir", default=None, help="config directory (default: ~/.config/pokadot)")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--config-dir", default=argparse.SUPPRESS, help=argparse.SUPPRESS)
     subparsers = parser.add_subparsers(dest="command", required=True)

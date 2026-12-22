@@ -26,6 +26,12 @@ set -uo pipefail
 #                     8765).
 # None of these is a secret, and all of them default to a single phone.
 #
+# SECURITY: `adb tcpip` is the legacy, unencrypted ADB transport (Android 11+
+# Wireless debugging pairing is a different, TLS protocol and is not used here).
+# In Wi-Fi mode adbd listens on the phone's LAN address, and the tunnel's
+# plain-HTTP deck and pairing cookie cross the network in the clear. Use USB on
+# untrusted Wi-Fi; `adb usb` (or pressing again) returns to the cable.
+#
 # A switch changes the transport, not the URL, so the script re-applies
 # `adb reverse` on the transport the phone now answers on. No unit is
 # restarted: pokadot-tunnel.service already follows a device that goes away
@@ -137,6 +143,7 @@ else
     exit 1
   fi
   say "wireless mode: $connected"
+  say "note: legacy adb tcpip is unencrypted; the deck's HTTP traffic crosses Wi-Fi in the clear"
   [ -n "$(usb_serial)" ] && say "the USB cable can be unplugged now"
   transport="$connected"
 fi

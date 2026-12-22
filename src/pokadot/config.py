@@ -171,7 +171,9 @@ def theme_names(config_dir: Path) -> list[str]:
 
 
 def default_config_dir() -> Path:
-    override = os.environ.get("pokadot_CONFIG_DIR") or os.environ.get("POKADOT_CONFIG_DIR")
+    # POKADOT_CONFIG_DIR is the documented name; the lower-case spelling is a
+    # legacy alias kept so existing shells keep working (AGENTS.md §6).
+    override = os.environ.get("POKADOT_CONFIG_DIR") or os.environ.get("pokadot_CONFIG_DIR")
     if override:
         return Path(override).expanduser()
     return Path.home() / ".config" / "pokadot"
