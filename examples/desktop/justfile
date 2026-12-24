@@ -7,10 +7,9 @@
 # Prerequisites:
 #   - gsr-* recipes: gpu-screen-recorder and gpu-screen-recorder-ui (gsr-ui-cli),
 #     with gsr-ui running (its autostart unit or `gsr-ui launch-daemon`)
-#   - mic-* recipes: KDE Plasma + qt6-tools (qdbus6), and pactl from
-#     PipeWire's pipewire-pulse or PulseAudio
+#   - mic-* recipes: pactl from PipeWire's pipewire-pulse or PulseAudio
 #   - easyeffects* recipes: easyeffects
-# See examples/desktop/README.md for details and overrides.
+# See examples/desktop/README.md for details.
 
 set shell := ["bash", "-o", "pipefail", "-cu"]
 
@@ -34,8 +33,8 @@ gsr-paused:
   @scripts/gsr-paused.sh
 
 # --- Microphone -------------------------------------------------------------
-# Toggles the default microphone's mute through KDE's global shortcut and
-# reports whether the default source is muted (PipeWire/PulseAudio).
+# Toggles every capture source's mute through pactl and reports whether all of
+# them are muted (PipeWire/PulseAudio).
 mic-mute:
   @scripts/mic-mute.sh
 

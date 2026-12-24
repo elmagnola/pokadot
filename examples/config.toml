@@ -220,7 +220,8 @@ landscape = { columns = 6, rows = 2 }
   # "ignore" | "restart" | "parallel".
   # action = { recipe = "live-5s", mode = "detach", min_interval = 1, on_repeat = "ignore" }
   #
-  # KDE mic mute via `mic-mute` (needs qt6-tools); `on` means muted:
+  # Mic mute via `mic-mute` (needs pactl); `on` means every capture source is
+  # muted:
   # [[page.button]]
   # id = "mic"
   # label = "Mic"

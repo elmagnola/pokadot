@@ -5,7 +5,7 @@ phone:
 
 | Button | Recipe | What it does | Needs |
 |---|---|---|---|
-| Mic | `mic-mute` / `mic-muted` | Toggles the default microphone's mute through KDE's global shortcut; lights while muted. | KDE Plasma, `qt6-tools` (`qdbus6`), and `pactl` from PipeWire's `pipewire-pulse` or PulseAudio. |
+| Mic | `mic-mute` / `mic-muted` | Mutes/unmutes every capture source through `pactl`; lights while all are muted. | `pactl` from PipeWire's `pipewire-pulse` or PulseAudio. |
 | Record Screen | `gsr-toggle` / `gsr-recording` | Starts/stops a fullscreen recording and lights while it is recording. | `gpu-screen-recorder`, `gpu-screen-recorder-ui` (`gsr-ui-cli`), with gsr-ui running. |
 | Record Region | `gsr-region` / `gsr-recording` | Same, but for a region recording. Shares the recording state check. | Same as Record Screen. |
 | Pause / Resume | `gsr-pause` / `gsr-paused` | Pauses/resumes the active recording; lights while paused. | Same as Record Screen, plus the recorder's journal for instant state (fallback works without it). |
@@ -28,8 +28,8 @@ examples/desktop/
     gsr-recording.sh          recording state check
     gsr-pause.sh              pause/resume action
     gsr-paused.sh             paused state check (journal + fallback)
-    mic-mute.sh               KDE mic-mute shortcut
-    mic-muted.sh              default-source mute check
+    mic-mute.sh               all-sources mute toggle
+    mic-muted.sh              all-sources mute check
     easyeffects.sh            EasyEffects show/hide
     easyeffects-gui-active.sh EasyEffects window state check
 ```
@@ -93,16 +93,18 @@ own.
 
 ### Microphone
 
-- `mic-mute.sh` invokes KDE Plasma's `mic_mute` global shortcut in the `kmix`
-  component via `qdbus6` (or Plasma 5's `qdbus`). Override the names if your
-  binding differs:
-  - `POKADOT_MIC_COMPONENT` (default `kmix`)
-  - `POKADOT_MIC_SHORTCUT` (default `mic_mute`)
-- On a non-KDE desktop, replace `mic-mute.sh` with the direct mixer command,
-  e.g. `pactl set-source-mute @DEFAULT_SOURCE@ toggle` or `wpctl set-mute
-  @DEFAULT_AUDIO_SOURCE@ toggle`.
-- `mic-muted.sh` uses `pactl get-source-mute @DEFAULT_SOURCE@`; it needs
-  PipeWire's `pipewire-pulse` or PulseAudio.
+- `mic-mute.sh` mutes or unmutes every capture source through `pactl`
+  (monitors excluded). While any source is unmuted a press mutes them all;
+  once every source is muted a press unmutes them all.
+- It deliberately does not fire Plasma's `mic_mute` global shortcut. Plasma's
+  handler (kded `AudioShortcutsService`, component `kmix`) records only the
+  devices it muted itself in `GlobalMuteSourcesMutedDevices`
+  (`~/.config/plasmaparc`) and unmutes only those, so a source that was already
+  muted when the shortcut engaged stays muted through every later toggle — and
+  any unmute or volume change of any source while engaged silently drops the
+  global mute.
+- `mic-muted.sh` reports `on` while every capture source is muted. Both scripts
+  need PipeWire's `pipewire-pulse` or PulseAudio.
 
 ### EasyEffects
 

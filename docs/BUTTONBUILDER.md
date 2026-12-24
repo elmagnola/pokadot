@@ -107,7 +107,7 @@ Map each top pattern to a category:
 | amdgpu, lact, radv, vkd3d, dxvk, shader_object, fan | gpu | `gpu-` |
 | adb, scrcpy, gphoto, v4l2, phone | phone | `phone-` |
 | record, ffmpeg, gpu-screen, obs | recording | `rec-` |
-| pactl, pamixer, easyeffects, mic, qdbus, pipewire, wpctl | audio | `audio-` |
+| pactl, pamixer, easyeffects, mic, pipewire, wpctl | audio | `audio-` |
 | yay, pacman, pamac, update, cleanup, fwupd, journalctl | system | `sys-` |
 | llama, llama-server, transcribe, whisper | ai | `ai-` |
 | yt-dlp, mpv, vlc, playerctl | media | `media-` |
@@ -185,14 +185,35 @@ fi
 ```bash
 #!/usr/bin/env bash
 set -uo pipefail
-qdbus6 org.kde.kglobalaccel /component/kmix invokeShortcut "mic_mute" 2>/dev/null ||
-qdbus org.kde.kglobalaccel /component/kmix invokeShortcut "mic_mute" 2>/dev/null
+# Every capture source, monitors excluded. Do not call Plasma's mic_mute
+# shortcut: it only unmutes the devices it muted itself.
+mapfile -t rows < <(pactl list sources | awk '
+  /^[[:space:]]+Name: / { name = $2 }
+  /^[[:space:]]+Mute: / { if (name !~ /\.monitor$/) print ($2 == "yes" ? "muted" : "unmuted"), name }
+')
+[ "${#rows[@]}" -gt 0 ] || exit 0
+target=0
+for row in "${rows[@]}"; do
+  [ "${row%% *}" = unmuted ] && { target=1; break; }
+done
+for row in "${rows[@]}"; do
+  pactl set-source-mute "${row#* }" "$target"
+done
 ```
 
 **`recommends/scripts/audio/audio-mic-status.sh`**
 ```bash
 #!/usr/bin/env bash
-pactl get-source-mute @DEFAULT_SOURCE@ | grep -q "yes"
+set -uo pipefail
+# "on" while every capture source is muted, monitors excluded.
+mapfile -t states < <(pactl list sources | awk '
+  /^[[:space:]]+Name: / { name = $2 }
+  /^[[:space:]]+Mute: / { if (name !~ /\.monitor$/) print ($2 == "yes" ? "muted" : "unmuted") }
+')
+[ "${#states[@]}" -gt 0 ] || exit 1
+for state in "${states[@]}"; do
+  [ "$state" = muted ] || exit 1
+done
 ```
 
 ---

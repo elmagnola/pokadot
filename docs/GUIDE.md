@@ -59,7 +59,7 @@ services that need extra packages and a configured desktop, so it stays opt-in:
 
 | Key | Recipes | Needs |
 |---|---|---|
-| Mic | `mic-mute`, `mic-muted` | KDE Plasma + `qt6-tools` (`qdbus6`) for the global shortcut; `pactl` from PipeWire's `pipewire-pulse` or PulseAudio. |
+| Mic | `mic-mute`, `mic-muted` | `pactl` from PipeWire's `pipewire-pulse` or PulseAudio; mutes every capture source, not just the default. |
 | Record Screen | `gsr-toggle`, `gsr-recording` | `gpu-screen-recorder` and `gpu-screen-recorder-ui` (`gsr-ui-cli`), with gsr-ui running. |
 | Record Region | `gsr-region`, `gsr-recording` | Same as Record Screen; the first press asks you to select a region in gsr-ui's overlay. |
 | Pause / Resume | `gsr-pause`, `gsr-paused` | Same as Record Screen; state comes from the recorder's journal, with a growth-hysteresis fallback. |
@@ -93,10 +93,12 @@ Notes and overrides:
 - **gsr-ui recording**: the state checks look for the recorder child writing a
   `Video_*` file; replay and stream runs stay off. gsr-ui must be running
   (`gsr-ui launch-daemon` or its autostart unit).
-- **Mic**: `mic-mute.sh` calls KDE's `mic_mute` shortcut in the `kmix`
-  component. Override `POKADOT_MIC_COMPONENT` / `POKADOT_MIC_SHORTCUT` if your
-  binding differs, or replace the body with `pactl set-source-mute
-  @DEFAULT_SOURCE@ toggle` on a non-KDE desktop.
+- **Mic**: `mic-mute.sh` mutes or unmutes every capture source through `pactl`
+  (monitors excluded); `mic-muted.sh` is "on" while all of them are muted. It
+  deliberately avoids Plasma's `mic_mute` global shortcut: that handler records
+  only the devices it muted itself, so a source muted before the shortcut
+  engaged stays muted through every later toggle, and any unmute or volume
+  change of any source while engaged silently drops the global mute.
 - **EasyEffects**: the GUI is toggled over `$XDG_RUNTIME_DIR/EasyEffectsServer`
   (`show_window` / `hide_window`) and detected by the `QSGRenderThread` thread;
   a future EasyEffects rename would need that pattern updated.
@@ -109,7 +111,7 @@ EasyEffects), so test them with `pokadot validate` and a throwaway config first.
 
 Pokadot needs **ADB** on the PC and **USB debugging** on the phone. Nothing works without both.
 
-From the Arch repos you need `python` (3.11+), `python-aiohttp`, `just` and `android-tools`. The system tray is a small compiled C++ binary linked against `dbus` (both are base Arch packages); it needs no Python D-Bus modules. Optional: `pipewire`/`pipewire-pulse` for sound buttons, `libnotify` for the notification example, `ydotool` for hotkeys, `qt6-tools` for the example KDE mic button.
+From the Arch repos you need `python` (3.11+), `python-aiohttp`, `just` and `android-tools`. The system tray is a small compiled C++ binary linked against `dbus` (both are base Arch packages); it needs no Python D-Bus modules. Optional: `pipewire`/`pipewire-pulse` for sound buttons, `libnotify` for the notification example, `ydotool` for hotkeys.
 
 ```bash
 sudo pacman -S python python-aiohttp just android-tools pipewire pipewire-pulse ydotool
@@ -630,11 +632,15 @@ not for typing text. Arch's package ships a user unit, so
 group (log in again afterwards). `pokadot doctor` checks both. Ctrl+C is
 `ydotool key 29:1 46:1 46:0 29:0`.
 
-**Microphone mute (KDE).** The `mic-mute` recipe fires KDE's own shortcut through `qdbus6`
-(falling back to `qdbus` on Plasma 5), then reads the real flag with
-`pactl get-source-mute @DEFAULT_SOURCE@`. So it follows mutes from the applet, `wpctl` or the
-hardware switch, and `on` means muted. It is not wired in the shipped config: uncomment the `mic`
-button in the Boilerplate block to use it.
+**Microphone mute.** The `mic-mute` recipe mutes or unmutes every capture source through `pactl`
+(monitors excluded), and `mic-muted` reports the real flags, so `on` means muted and the button
+follows mutes from the Plasma applet, `wpctl` or the hardware switch. All-or-nothing: while any
+source is unmuted, a press mutes them all; once every source is muted, a press unmutes them all,
+which also clears a half-muted system. It does not fire Plasma's `mic_mute` shortcut: that handler
+remembers only the devices it muted itself, so anything muted beforehand (by EasyEffects, a
+previous session, `wpctl`) stays muted forever and the shortcut drops its own global mute as soon
+as any source is unmuted or changes volume. It is not wired in the shipped config: uncomment the
+`mic` button in the Boilerplate block to use it.
 
 **OBS from the shell.** `obs-cmd` is optional; the built-in `obs` action is better.
 

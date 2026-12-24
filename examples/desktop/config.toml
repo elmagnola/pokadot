@@ -1,6 +1,6 @@
 # pokadot desktop-controls example config.
 #
-# A focused layout for screen recording (gsr-ui), microphone mute (KDE) and
+# A focused layout for screen recording (gsr-ui), microphone mute and
 # EasyEffects show/hide. Unlike examples/config.toml, this set is NOT copied by
 # `pokadot init`: it needs optional packages and desktop services. See
 # examples/desktop/README.md for prerequisites and for how to try this config
@@ -22,10 +22,9 @@ columns = 3
 rows = 2
 landscape = { columns = 6, rows = 1 }
 
-  # Toggles the default microphone's mute through KDE's global shortcut; "on"
-  # means muted. Needs KDE Plasma + qt6-tools for the shortcut, and pactl
-  # (PipeWire's pipewire-pulse or PulseAudio) for the state check. See
-  # scripts/mic-mute.sh for the component/shortcut overrides.
+  # Toggles every capture source's mute through pactl; "on" means all of them
+  # are muted. Needs pactl (PipeWire's pipewire-pulse or PulseAudio). See
+  # scripts/mic-mute.sh for why Plasma's mic_mute shortcut is avoided.
   [[page.button]]
   id = "mic"
   label = "Mic"

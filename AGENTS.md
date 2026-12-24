@@ -138,9 +138,9 @@ bypass_settings = true
 
 These are **example-file values**, not settings read from an existing installation. The fresh example has two user pages and eleven user buttons: a `home` grid (4×3 portrait, 6×2 landscape) with harmless demos/navigation, and a 3×3 `sounds` page. Generated Settings pages are additional and are not included in that count.
 
-The fresh tree currently contains 24 TOML themes, twelve example recipe scripts, fourteen keypress clips, one flavor GIF, and `sounds/slam.ogg`. The shipped recipes are exactly those in `examples/justfile`: demos, `play-sound`, phone ADB transport helpers, and KDE microphone mute helpers. Other recipes exist only if a user adds them.
+The fresh tree currently contains 24 TOML themes, twelve example recipe scripts, fourteen keypress clips, one flavor GIF, and `sounds/slam.ogg`. The shipped recipes are exactly those in `examples/justfile`: demos, `play-sound`, phone ADB transport helpers, and microphone mute helpers. Other recipes exist only if a user adds them.
 
-`examples/desktop/` is a separate, opt-in example set (GSR screen recording, region and pause/resume, KDE microphone mute, EasyEffects show/hide) with its own `config.toml`, `justfile`, `scripts/` and `README.md`. It needs extra packages and desktop services, so `init` does not copy it; users copy or merge it into a config dir manually. Keep its sanitized scripts generic (no personal paths) and document prerequisites in its README and `docs/GUIDE.md`.
+`examples/desktop/` is a separate, opt-in example set (GSR screen recording, region and pause/resume, microphone mute, EasyEffects show/hide) with its own `config.toml`, `justfile`, `scripts/` and `README.md`. It needs extra packages and desktop services, so `init` does not copy it; users copy or merge it into a config dir manually. Keep its sanitized scripts generic (no personal paths) and document prerequisites in its README and `docs/GUIDE.md`.
 
 ### Parser defaults when sections are omitted
 

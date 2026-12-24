@@ -10,7 +10,7 @@ A self-hosted, Stream Deck style push-button hotkey panel for Android phones plu
 
 `~/.config/pokadot/justfile` points to your scripts. Stick those `justfile` IDs in `config.toml` and away you go.
 
-Optional desktop-control examples — GSR screen recording (fullscreen, region, pause/resume), KDE microphone mute and EasyEffects show/hide — live in `examples/desktop/`; see the guide for prerequisites and how to merge them.
+Optional desktop-control examples — GSR screen recording (fullscreen, region, pause/resume), microphone mute and EasyEffects show/hide — live in `examples/desktop/`; see the guide for prerequisites and how to merge them.
 
 `./bin/pokadot uninstall` to remove.
 

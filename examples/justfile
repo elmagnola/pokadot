@@ -63,10 +63,11 @@ phone-adb-mode-toggle:
 phone-adb-wireless:
   @scripts/phone-adb-wireless.sh
 
-# --- Microphone (KDE) -------------------------------------------------------
-# Toggles the default microphone's mute through KDE's global shortcut; needs
-# qt6-tools (qdbus6). `mic-muted` is "on" while muted. Not wired in the shipped
-# config: uncomment the `mic` button there to use it.
+# --- Microphone -------------------------------------------------------------
+# Toggles every capture source's mute through pactl (needs PipeWire's
+# pipewire-pulse or PulseAudio). `mic-muted` is "on" while all of them are
+# muted. Not wired in the shipped config: uncomment the `mic` button there to
+# use it.
 mic-mute:
   @scripts/mic-mute.sh
 
