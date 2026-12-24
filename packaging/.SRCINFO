@@ -13,12 +13,15 @@ pkgbase = pokadot
 	depends = just
 	depends = android-tools
 	depends = dbus
-	optdepends = pipewire: sound buttons (pw-play)
+	optdepends = pipewire: sound buttons (pw-play) and pactl mic state
 	optdepends = libnotify: desktop notification example (notify-send)
 	optdepends = ydotool: hotkey buttons
 	optdepends = qt6-tools: KDE microphone mute example (qdbus6)
+	optdepends = gpu-screen-recorder: GSR screen recording example
+	optdepends = gpu-screen-recorder-ui: GSR screen recording example (gsr-ui-cli)
+	optdepends = easyeffects: EasyEffects show/hide example
 	options = !strip
 	source = pokadot-0.1.0.tar.gz
-	sha256sums = 194545250bdef1286431d01962de5b931ab7157d568ad6859bc28321210d7f16
+	sha256sums = d640afff33e9e245bbf949193a7c0edea36918b0f0b9713d3566af39b7bd84cf
 
 pkgname = pokadot

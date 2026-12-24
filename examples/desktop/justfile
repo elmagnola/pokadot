@@ -1,0 +1,52 @@
+# pokadot desktop-controls example justfile.
+#
+# Copy this file and scripts/ next to a config.toml, or merge the recipes below
+# the `set shell` line into your existing ~/.config/pokadot/justfile (do not
+# copy `set shell` twice: the default justfile already sets it).
+#
+# Prerequisites:
+#   - gsr-* recipes: gpu-screen-recorder and gpu-screen-recorder-ui (gsr-ui-cli),
+#     with gsr-ui running (its autostart unit or `gsr-ui launch-daemon`)
+#   - mic-* recipes: KDE Plasma + qt6-tools (qdbus6), and pactl from
+#     PipeWire's pipewire-pulse or PulseAudio
+#   - easyeffects* recipes: easyeffects
+# See examples/desktop/README.md for details and overrides.
+
+set shell := ["bash", "-o", "pipefail", "-cu"]
+
+# --- Screen recording (gsr-ui) ---------------------------------------------
+# gsr-toggle starts/stops a fullscreen recording, gsr-region starts/stops a
+# region recording, gsr-pause pauses/resumes it, gsr-recording is "on" while
+# either kind is recording, and gsr-paused is "on" while it is paused.
+gsr-toggle:
+  @scripts/gsr-toggle.sh
+
+gsr-region:
+  @scripts/gsr-region.sh
+
+gsr-pause:
+  @scripts/gsr-pause.sh
+
+gsr-recording:
+  @scripts/gsr-recording.sh
+
+gsr-paused:
+  @scripts/gsr-paused.sh
+
+# --- Microphone -------------------------------------------------------------
+# Toggles the default microphone's mute through KDE's global shortcut and
+# reports whether the default source is muted (PipeWire/PulseAudio).
+mic-mute:
+  @scripts/mic-mute.sh
+
+mic-muted:
+  @scripts/mic-muted.sh
+
+# --- EasyEffects ------------------------------------------------------------
+# Toggles the EasyEffects GUI window; the audio service keeps running either
+# way. easyeffects-gui-active is "on" while the window is open.
+easyeffects:
+  @scripts/easyeffects.sh
+
+easyeffects-gui-active:
+  @scripts/easyeffects-gui-active.sh

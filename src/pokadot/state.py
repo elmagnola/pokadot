@@ -184,7 +184,10 @@ class StateEngine:
         if poller is not None:
             poller.last_run = time.monotonic()
             state = await self._evaluate(poller, self._evaluation_budget(poller, [poller]))
-            self._set(button_id, state)
+            # Buttons sharing a check must move together; updating only the
+            # pressed id would leave its siblings stale until the next poll.
+            for shared_id in self._buttons_for(poller):
+                self._set(shared_id, state)
         if isinstance(button.state, TrackedCheck):
             process = self.app.runner.detached_processes.get(button_id) or self.tracked.get(button_id)
             if process is None:

@@ -1004,9 +1004,9 @@ async function press(buttonId) {
   if (state.pressSequence.get(buttonId) !== sequence) {
     return;
   }
-  if (result.states) {
-    applyAllStates(result.states);
-  }
+  /* result.states is a snapshot taken before the post-press rechecks, so an
+     SSE state event that arrived while the request was in flight is newer.
+     Applying the snapshot here can clobber it; SSE stays authoritative. */
   if (result.state) {
     clearOptimistic(buttonId);
     applyState(buttonId, result.state);

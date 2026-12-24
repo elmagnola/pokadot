@@ -28,16 +28,19 @@ makedepends=(
   'pkgconf'
 )
 optdepends=(
-  'pipewire: sound buttons (pw-play)'
+  'pipewire: sound buttons (pw-play) and pactl mic state'
   'libnotify: desktop notification example (notify-send)'
   'ydotool: hotkey buttons'
   'qt6-tools: KDE microphone mute example (qdbus6)'
+  'gpu-screen-recorder: GSR screen recording example'
+  'gpu-screen-recorder-ui: GSR screen recording example (gsr-ui-cli)'
+  'easyeffects: EasyEffects show/hide example'
 )
 install=pokadot.install
 options=(!strip)
 
 source=("${pkgname}-${pkgver}.tar.gz")
-sha256sums=('194545250bdef1286431d01962de5b931ab7157d568ad6859bc28321210d7f16')
+sha256sums=('d640afff33e9e245bbf949193a7c0edea36918b0f0b9713d3566af39b7bd84cf')
 
 build() {
   cd "${srcdir}/${pkgname}-${pkgver}"
@@ -59,7 +62,7 @@ package() {
   find "${pkgdir}/usr/lib/pokadot" -type f -exec chmod 644 {} +
   chmod 755 "${pkgdir}/usr/lib/pokadot/bin/pokadot" "${pkgdir}/usr/lib/pokadot/bin/pokadot-tray" \
     "${pkgdir}/usr/lib/pokadot/bin/pokadot-tray-bin"
-  find "${pkgdir}/usr/lib/pokadot/scripts" "${pkgdir}/usr/lib/pokadot/examples/scripts" \
+  find "${pkgdir}/usr/lib/pokadot/scripts" "${pkgdir}/usr/lib/pokadot/examples" \
     -name '*.sh' -exec chmod 755 {} +
 
   install -d "${pkgdir}/usr/lib/systemd/user"

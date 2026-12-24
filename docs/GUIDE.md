@@ -13,7 +13,7 @@ pokadot (Python, aiohttp)
 
 ## The shipped deck
 
-`examples/config.toml` is the one example config, and `init` copies it to `~/.config/pokadot/config.toml`.
+`examples/config.toml` is the default example config, and `init` copies it to `~/.config/pokadot/config.toml`.
 Every active button in it works on a fresh install and touches nothing on the system:
 
 ```bash
@@ -50,6 +50,60 @@ pokadot restore-config FILE  # verify a backup and restore it into ~/.config/pok
 ```
 
 Logs may contain command stderr; redact them before sharing. To adopt the visual and accessibility changes in an existing installation, run `pokadot update-frontend`, then fully close and reopen the PWA. Your frontend is backed up first.
+
+## Desktop controls example
+
+`examples/desktop/` is an optional second example set, separate from the default
+`examples/config.toml` and **not copied by `init`**. It wires up nontrivial desktop
+services that need extra packages and a configured desktop, so it stays opt-in:
+
+| Key | Recipes | Needs |
+|---|---|---|
+| Mic | `mic-mute`, `mic-muted` | KDE Plasma + `qt6-tools` (`qdbus6`) for the global shortcut; `pactl` from PipeWire's `pipewire-pulse` or PulseAudio. |
+| Record Screen | `gsr-toggle`, `gsr-recording` | `gpu-screen-recorder` and `gpu-screen-recorder-ui` (`gsr-ui-cli`), with gsr-ui running. |
+| Record Region | `gsr-region`, `gsr-recording` | Same as Record Screen; the first press asks you to select a region in gsr-ui's overlay. |
+| Pause / Resume | `gsr-pause`, `gsr-paused` | Same as Record Screen; state comes from the recorder's journal, with a growth-hysteresis fallback. |
+| EasyEffects | `easyeffects`, `easyeffects-gui-active` | `easyeffects`; the script uses its service socket and checks for its GUI render thread. |
+
+The set includes a complete `config.toml`, `justfile` and `scripts/`. Try it in a
+throwaway config dir without touching your installed deck:
+
+```bash
+tmp=$(mktemp -d)
+cp examples/desktop/config.toml examples/desktop/justfile "$tmp/"
+cp -r examples/desktop/scripts "$tmp/scripts"
+cp -r frontend "$tmp/frontend"    # /usr/lib/pokadot/frontend for a package install
+pokadot --config-dir "$tmp" validate
+pokadot --config-dir "$tmp" run
+```
+
+If your normal server already uses port 8765, change `[server] port` in the
+throwaway config first. To merge the controls into `~/.config/pokadot/`, copy
+`examples/desktop/scripts/*.sh` into `scripts/`, append the recipe blocks from
+`examples/desktop/justfile` (everything below its `set shell` line) to your
+justfile, and copy the `[[page.button]]` blocks you want from
+`examples/desktop/config.toml` into `config.toml`; then run `pokadot validate`.
+
+Notes and overrides:
+
+- **gsr-ui pause**: the recorder logs `gsr info: Paused` / `Unpaused` to the
+  user journal immediately, so the pause key reacts in well under a second for
+  the button, gsr-ui's hotkey and its UI. Without a journal the check falls back
+  to output growth (3 s quiet to pause, 64 KiB to resume).
+- **gsr-ui recording**: the state checks look for the recorder child writing a
+  `Video_*` file; replay and stream runs stay off. gsr-ui must be running
+  (`gsr-ui launch-daemon` or its autostart unit).
+- **Mic**: `mic-mute.sh` calls KDE's `mic_mute` shortcut in the `kmix`
+  component. Override `POKADOT_MIC_COMPONENT` / `POKADOT_MIC_SHORTCUT` if your
+  binding differs, or replace the body with `pactl set-source-mute
+  @DEFAULT_SOURCE@ toggle` on a non-KDE desktop.
+- **EasyEffects**: the GUI is toggled over `$XDG_RUNTIME_DIR/EasyEffectsServer`
+  (`show_window` / `hide_window`) and detected by the `QSGRenderThread` thread;
+  a future EasyEffects rename would need that pattern updated.
+
+See `examples/desktop/README.md` for the full prerequisites, file list and
+knobs. These recipes act on the real desktop (recordings, microphone,
+EasyEffects), so test them with `pokadot validate` and a throwaway config first.
 
 ## Install
 

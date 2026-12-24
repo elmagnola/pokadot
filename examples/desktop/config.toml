@@ -1,0 +1,102 @@
+# pokadot desktop-controls example config.
+#
+# A focused layout for screen recording (gsr-ui), microphone mute (KDE) and
+# EasyEffects show/hide. Unlike examples/config.toml, this set is NOT copied by
+# `pokadot init`: it needs optional packages and desktop services. See
+# examples/desktop/README.md for prerequisites and for how to try this config
+# in a throwaway --config-dir or merge the buttons into an existing deck.
+#
+# The optional cosmetics from examples/config.toml (theme, flavor, keypress
+# sound, haptics) are left out so this example works without copying sounds/,
+# flavor/ or themes/. Add them back if you want them.
+
+[server]
+port = 8765
+
+[tunnel]
+autolaunch = true
+
+[[page]]
+id = "home"
+columns = 3
+rows = 2
+landscape = { columns = 6, rows = 1 }
+
+  # Toggles the default microphone's mute through KDE's global shortcut; "on"
+  # means muted. Needs KDE Plasma + qt6-tools for the shortcut, and pactl
+  # (PipeWire's pipewire-pulse or PulseAudio) for the state check. See
+  # scripts/mic-mute.sh for the component/shortcut overrides.
+  [[page.button]]
+  id = "mic"
+  label = "Mic"
+  icon = "🎙"
+  action = { recipe = "mic-mute", timeout = 5 }
+  state = { check = "just", recipe = "mic-muted", interval = 1 }
+  [page.button.appearance.on]
+  label = "Mic: MUTED"
+  color = "accent_live"
+
+  # Screen recording through gsr-ui (gpu-screen-recorder-ui). Keep gsr-ui
+  # running as a user service / autostart entry; gsr-ui-cli talks to it over
+  # its socket, so these work with the gsr-ui window hidden. The press asks for
+  # the opposite of what is actually recording, so a stale button state can
+  # never start a second recording or stop the wrong one.
+  [[page.button]]
+  id = "gsr-record"
+  label = "Record Screen"
+  icon = "🎥"
+  action = { recipe = "gsr-toggle", timeout = 5 }
+  state = { check = "just", recipe = "gsr-recording", interval = 1 }
+  [page.button.appearance.on]
+  label = "RECORDING: ACTIVE"
+  color = "accent_live"
+
+  [[page.button]]
+  id = "gsr-region"
+  label = "Record Region"
+  icon = "🎥"
+  action = { recipe = "gsr-region", timeout = 5 }
+  state = { check = "just", recipe = "gsr-recording", interval = 1 }
+  [page.button.appearance.on]
+  label = "RECORDING: ACTIVE"
+  color = "accent_live"
+
+  # Pause state comes from the recorder's journal (gsr info: Paused/Unpaused),
+  # which gsr-ui triggers for the button, its hotkey and its UI; the check
+  # falls back to output-growth hysteresis if the journal is unavailable. Poll
+  # at 0.5 s so hotkey/UI toggles show up quickly; the check takes ~15 ms.
+  [[page.button]]
+  id = "gsr-pause"
+  label = "Pause / Resume"
+  icon = "⏯️"
+  action = { recipe = "gsr-pause", timeout = 5 }
+  state = { check = "just", recipe = "gsr-paused", interval = 0.5 }
+  [page.button.appearance.on]
+  label = "RECORDING: PAUSED"
+  icon = "⏸️"
+  color = "accent_live"
+  sublabel = "TAP TO RESUME"
+  [page.button.appearance.unknown]
+  label = "PAUSE STATE UNKNOWN"
+  sublabel = "TAP TO TOGGLE"
+
+  # Toggles the EasyEffects GUI window; the audio service keeps running either
+  # way, and the GUI lives inside the service process (no new PID), so the
+  # recipe sends show_window/hide_window over the service's unix socket and the
+  # state check looks for the Qt Quick render thread that only exists while the
+  # window is open (see scripts/easyeffects.sh).
+  [[page.button]]
+  id = "easyeffects"
+  label = "EasyEffects"
+  icon = "🔊"
+  action = { recipe = "easyeffects", timeout = 10 }
+  state = { check = "just", recipe = "easyeffects-gui-active", interval = 1 }
+  [page.button.appearance.on]
+  label = "EasyEffects (open)"
+  color = "accent_live"
+
+  [[page.button]]
+  id = "go-settings"
+  label = "Settings"
+  icon = "⚙"
+  action = { type = "nav", to = "settings" }

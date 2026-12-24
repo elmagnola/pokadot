@@ -61,6 +61,7 @@ src/pokadot/
 src/tray/              C++ tray and generated icon bytes
 frontend/              shipped static frontend and canonical icons
 examples/              fresh config, justfile, scripts, secrets example and themes
+examples/desktop/      optional desktop-control example set (not copied by init)
 flavor/                sprite files copied by init
 sounds/                sound-button and keypress clips copied by init
 scripts/               tunnel, doctor, tray build and icon render helpers
@@ -138,6 +139,8 @@ bypass_settings = true
 These are **example-file values**, not settings read from an existing installation. The fresh example has two user pages and eleven user buttons: a `home` grid (4×3 portrait, 6×2 landscape) with harmless demos/navigation, and a 3×3 `sounds` page. Generated Settings pages are additional and are not included in that count.
 
 The fresh tree currently contains 24 TOML themes, twelve example recipe scripts, fourteen keypress clips, one flavor GIF, and `sounds/slam.ogg`. The shipped recipes are exactly those in `examples/justfile`: demos, `play-sound`, phone ADB transport helpers, and KDE microphone mute helpers. Other recipes exist only if a user adds them.
+
+`examples/desktop/` is a separate, opt-in example set (GSR screen recording, region and pause/resume, KDE microphone mute, EasyEffects show/hide) with its own `config.toml`, `justfile`, `scripts/` and `README.md`. It needs extra packages and desktop services, so `init` does not copy it; users copy or merge it into a config dir manually. Keep its sanitized scripts generic (no personal paths) and document prerequisites in its README and `docs/GUIDE.md`.
 
 ### Parser defaults when sections are omitted
 
@@ -244,7 +247,7 @@ All `/api/*` routes below except login require pairing.
 | `GET /api/flavor/image/<name>` | Serve an allowed bare sprite filename from the configured folder. |
 | `GET /api/sound/<name>` | Serve an allowed bare keypress clip filename. |
 
-A press response contains `ok`, a short failure `reason` when applicable, and a `states` snapshot. It can also contain a tracked/busy `state` hint and a `notice` object. Navigation is handled in the frontend.
+A press response contains `ok`, a short failure `reason` when applicable, and a `states` snapshot taken before the post-press rechecks. It can also contain a tracked/busy `state` hint and a `notice` object. The frontend does not apply that snapshot: SSE state events are authoritative and may be newer. Navigation is handled in the frontend.
 
 SSE events are `snapshot`, change-only `state`, `layout`, and `settings`, with comment keepalives every 15 seconds. The frontend reconnects automatically.
 
@@ -263,7 +266,7 @@ The ADB key appears when recipe discovery finds `phone-adb-mode-toggle`; a missi
 - Just actions execute `just --quiet --justfile <config_dir>/justfile --working-directory <config_dir> <recipe> [args...]`; shell actions execute `bash -c`. Both use `asyncio.create_subprocess_exec` with a new session/process group.
 - Wait mode captures stdout/stderr, enforces timeout, and kills the process group on timeout (SIGTERM, then SIGKILL after a grace period). Detach mode returns after spawn, discards output, and reaps children in the background.
 - Identical process/command/just checks are deduplicated. Checks run concurrently; timeout or execution errors produce `unknown`. State pushes occur only on changes.
-- Post-press rechecks are scheduled at roughly 0.3 and 1 second; tracked state also updates immediately after detach. OBS state is event-driven rather than polled.
+- Post-press rechecks are scheduled at roughly 0.3 and 1 second and update every button sharing the check; tracked state also updates immediately after detach. OBS state is event-driven rather than polled.
 - OBS uses a hand-rolled obs-websocket v5 client over `aiohttp`, with authentication, reconnect backoff, initial state priming, and recording/streaming/scene/mute events. `IntegrationBase`/`Integration` define the extension contract in `integrations/base.py`.
 - Keypress sound is decoded and played locally by the browser using Web Audio. Haptics are independent: the frontend uses `navigator.vibrate()` when available, and the server also launches best-effort `adb shell cmd vibrator_manager ...` for `/api/press` requests when `[haptics]` is enabled. Server haptics target Android 12+ and never block the action.
 

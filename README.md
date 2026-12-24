@@ -8,7 +8,9 @@ A self-hosted, Stream Deck style push-button hotkey panel for Android phones plu
 
 `./bin/pokadot pair` once to pair Firefox or Chrome on the phone. The cookie lasts a year; after that, plug in and go.
 
-`~/.config/pokadot/justfile` points to your scripts. Stick those `justfile` IDs in `config.toml` and away you go.  
+`~/.config/pokadot/justfile` points to your scripts. Stick those `justfile` IDs in `config.toml` and away you go.
+
+Optional desktop-control examples — GSR screen recording (fullscreen, region, pause/resume), KDE microphone mute and EasyEffects show/hide — live in `examples/desktop/`; see the guide for prerequisites and how to merge them.
 
 `./bin/pokadot uninstall` to remove.
 
