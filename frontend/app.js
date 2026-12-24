@@ -72,6 +72,24 @@ const FLAVOR_CROSSFADE_MS = 600;
 let flavorCycleTimer = null;
 let flavorCycleSeconds = 0;
 let eventSource = null;
+/* Last `[flavor] enabled` value the pet element was loaded for; null until
+   the first settings payload says otherwise. */
+let flavorPetWanted = null;
+
+/* The Flavor Pet key flips `[flavor] enabled` in config.toml; the server
+   confirms with a settings event. The pet only loads at boot, so re-fetch it
+   when the flag changes (a disabled flavor answers 404 and hides it). */
+function syncFlavorPet() {
+  if (!state.settings) {
+    return;
+  }
+  const wanted = Boolean(state.settings.flavor);
+  if (flavorPetWanted === wanted) {
+    return;
+  }
+  flavorPetWanted = wanted;
+  loadFlavorPet();
+}
 
 async function loadFlavorPet() {
   if (!dom.flavorPet) {
@@ -622,6 +640,7 @@ function controlLabel(button) {
 const TOGGLE_PREFERENCES = {
   "keypress-sound.enabled": "keypress_sound",
   "haptics.enabled": "haptics",
+  "flavor.enabled": "flavor",
 };
 
 /* null when the key is not a toggle or settings have not arrived yet;
@@ -1209,6 +1228,7 @@ function connectEvents() {
     } catch (error) {
       return;
     }
+    syncFlavorPet();
     refreshControlLabels();
   });
 

@@ -194,7 +194,7 @@ landscape = { columns = 6, rows = 2 }
 
 For just/shell actions, `mode` is `wait` (default) or `detach`; `timeout` defaults to 10 seconds for wait mode. `on_repeat = "ignore"|"restart"|"parallel"` applies to detached processes. `min_interval` applies to both modes. Presses of one button are serialized by a per-button lock.
 
-Preference keys are `theme.name`, `keypress-sound.enabled`, and `haptics.enabled`. Theme targets are a theme name or `next`/`prev`/`reset`; boolean targets use `toggle` in config actions, while the HTTP preference API also accepts explicit booleans.
+Preference keys are `theme.name`, `keypress-sound.enabled`, `haptics.enabled`, and `flavor.enabled`. Theme targets are a theme name or `next`/`prev`/`reset`; boolean targets use `toggle` in config actions, while the HTTP preference API also accepts explicit booleans.
 
 ### State checks
 
@@ -241,7 +241,7 @@ All `/api/*` routes below except login require pairing.
 | `GET /api/events` | SSE stream. |
 | `POST /api/press/<id>` | Run an action; unknown IDs return 404. |
 | `GET /api/status` | Client count, layout version, OBS status and states for the CLI. |
-| `GET /api/preferences` | Theme name and keypress-sound/haptics booleans. |
+| `GET /api/preferences` | Theme name and keypress-sound/haptics/flavor booleans. |
 | `POST /api/preferences` | Exact `{ "key": ..., "value": ... }` preference update. |
 | `GET /api/flavor/png` | Choose a random PNG/GIF/WebP sprite; 404 when disabled or none exist. `exclude` avoids the current name. |
 | `GET /api/flavor/image/<name>` | Serve an allowed bare sprite filename from the configured folder. |
@@ -255,11 +255,11 @@ SSE events are `snapshot`, change-only `state`, `layout`, and `settings`, with c
 
 The server appends three generated pages after user pages:
 
-- `settings`: Back, Edit Files, conditional ADB transport switch, Keypress Sound, Keypress Vibration, and Themes.
+- `settings`: Back, Edit Files, conditional ADB transport switch, Keypress Sound, Keypress Vibration, Flavor Pet, and Themes.
 - `settings-files`: Back plus fixed detached `xdg-open` actions for `config.toml` and `justfile`. File contents, commands, and paths are not sent to the phone.
 - `settings-themes`: Back plus one preference key per installed theme.
 
-The ADB key appears when recipe discovery finds `phone-adb-mode-toggle`; a missing/unreadable justfile or unavailable `just` binary hides it. Its state uses `phone-adb-wireless`, and its notice dialog shows recipe output. Sound/haptics toggles rewrite their respective `enabled` flags. Sound cannot be enabled when its configured folder has no supported clips. Generated grids use two columns in portrait and six in landscape.
+The ADB key appears when recipe discovery finds `phone-adb-mode-toggle`; a missing/unreadable justfile or unavailable `just` binary hides it. Its state uses `phone-adb-wireless`, and its notice dialog shows recipe output. Sound/haptics toggles rewrite their respective `enabled` flags. Sound cannot be enabled when its configured folder has no supported clips. Sound/haptics/flavor toggles rewrite their respective `enabled` flags; the Flavor Pet toggle also re-fetches the pet on the phone (a disabled flavor answers 404 and hides it). Generated grids use two columns in portrait and six in landscape.
 
 ## Execution, state and integrations
 

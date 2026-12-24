@@ -12,9 +12,15 @@ STATE_NAMES = ("on", "off", "unknown")
 PREFERENCE_THEME_NAME = "theme.name"
 PREFERENCE_KEYPRESS_SOUND_NAME = "keypress-sound.enabled"
 PREFERENCE_HAPTICS_NAME = "haptics.enabled"
+PREFERENCE_FLAVOR_NAME = "flavor.enabled"
 # A toggle key asks for the opposite of whatever config.toml holds right now.
 PREFERENCE_TOGGLE_VERB = "toggle"
-PREFERENCE_KEYS = (PREFERENCE_THEME_NAME, PREFERENCE_KEYPRESS_SOUND_NAME, PREFERENCE_HAPTICS_NAME)
+PREFERENCE_KEYS = (
+    PREFERENCE_THEME_NAME,
+    PREFERENCE_KEYPRESS_SOUND_NAME,
+    PREFERENCE_HAPTICS_NAME,
+    PREFERENCE_FLAVOR_NAME,
+)
 
 SETTINGS_PAGE_ID = "settings"
 FILES_PAGE_ID = "settings-files"

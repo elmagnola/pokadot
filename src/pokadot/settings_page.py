@@ -28,6 +28,7 @@ from .model import (
     JustAction,
     JustCheck,
     NavAction,
+    PREFERENCE_FLAVOR_NAME,
     PREFERENCE_HAPTICS_NAME,
     PREFERENCE_KEYPRESS_SOUND_NAME,
     PREFERENCE_THEME_NAME,
@@ -50,6 +51,7 @@ ADB_RECIPE = "phone-adb-mode-toggle"
 ADB_STATE_RECIPE = "phone-adb-wireless"
 KEYPRESS_SOUND_BUTTON_ID = "settings-keypress-sound"
 HAPTICS_BUTTON_ID = "settings-keypress-vibration"
+FLAVOR_PET_BUTTON_ID = "settings-flavor-pet"
 THEME_PICK_PREFIX = "settings-pick-"
 
 PORTRAIT_COLUMNS = 2
@@ -147,6 +149,7 @@ def settings_page(recipes: set[str] | None = None) -> Page:
         buttons.append(_adb_button())
     buttons.append(_toggle_button(KEYPRESS_SOUND_BUTTON_ID, "Keypress Sound", PREFERENCE_KEYPRESS_SOUND_NAME))
     buttons.append(_toggle_button(HAPTICS_BUTTON_ID, "Keypress Vibration", PREFERENCE_HAPTICS_NAME))
+    buttons.append(_toggle_button(FLAVOR_PET_BUTTON_ID, "Flavor Pet", PREFERENCE_FLAVOR_NAME))
     buttons.append(
         Button(id=THEMES_BUTTON_ID, label="Themes ›", action=NavAction(to=THEMES_PAGE_ID))
     )

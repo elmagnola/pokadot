@@ -357,7 +357,7 @@ what counts as success:
 | `http` | `url`, `method` (default GET), `headers`, one of `json`/`body`, `timeout` | 2xx response |
 | `obs` | `request` (an obs-websocket v5 request), `data` | `requestStatus.result == true` |
 | `nav` | `to` = page id \| `"back"` \| `"home"` \| `"settings"` | always; handled on the phone, no request |
-| `preference` | `set` = `"theme.name"`, `"keypress-sound.enabled"` or `"haptics.enabled"`; `to` = a theme name or `"next"`\|`"prev"`\|`"reset"` for the theme, `"toggle"` for the two booleans | the change was valid and the matching line in `config.toml` was rewritten |
+| `preference` | `set` = `"theme.name"`, `"keypress-sound.enabled"`, `"haptics.enabled"` or `"flavor.enabled"`; `to` = a theme name or `"next"`\|`"prev"`\|`"reset"` for the theme, `"toggle"` for the three booleans | the change was valid and the matching line in `config.toml` was rewritten |
 
 `type` may be omitted and defaults to `just`: `action = { recipe = "hello" }` runs that recipe
 through `just` with the justfile's directory as working directory. A recipe that takes a parameter
@@ -419,6 +419,8 @@ works on a fresh install and can never be edited away:
   live state (`STATE: ON` / `STATE: OFF`) beneath its label. A press flips the flag, appending
   the table if you deleted it; enabling the sound with no clips in the keypress folder is
   refused instead of breaking the config load
+- **Flavor Pet** — a toggle for `[flavor] enabled`, same lighting and sublabel behaviour as the
+  two above. Turning it off hides the pet immediately; turning it back on fetches a fresh sprite
 - **Switch Wireless/USB Mode** — appears when your justfile defines `phone-adb-mode-toggle`
   (the shipped example does): one tap moves the phone between ADB-over-USB and ADB-over-Wi-Fi,
   the key lights while the phone is on Wi-Fi, and the press shows the recipe's step-by-step

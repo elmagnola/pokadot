@@ -32,6 +32,7 @@ from .keypress_sound import make_sound_routes, sound_files
 from .model import (
     DEFAULT_KEYPRESS_SOUND_FOLDER,
     GENERATED_PAGE_IDS,
+    PREFERENCE_FLAVOR_NAME,
     PREFERENCE_HAPTICS_NAME,
     PREFERENCE_KEYPRESS_SOUND_NAME,
     PREFERENCE_THEME_NAME,
@@ -73,6 +74,7 @@ SSE_KEEPALIVE_SECONDS = 15.0
 TOGGLE_PREFERENCE_SECTIONS = {
     PREFERENCE_KEYPRESS_SOUND_NAME: "keypress-sound",
     PREFERENCE_HAPTICS_NAME: "haptics",
+    PREFERENCE_FLAVOR_NAME: "flavor",
 }
 
 
@@ -316,8 +318,12 @@ class App:
 
     def _apply_toggle_preference(self, key: str, value) -> bool:
         """Flip (or set explicitly) one [section] enabled flag in config.toml."""
-        config_attr = "keypress_sound" if key == PREFERENCE_KEYPRESS_SOUND_NAME else "haptics"
-        current = getattr(self.config, config_attr).enabled
+        if key == PREFERENCE_KEYPRESS_SOUND_NAME:
+            current = self.config.keypress_sound.enabled
+        elif key == PREFERENCE_HAPTICS_NAME:
+            current = self.config.haptics.enabled
+        else:
+            current = self.config.flavor_enabled
         if value == PREFERENCE_TOGGLE_VERB:
             target = not current
         elif isinstance(value, bool):
@@ -355,6 +361,7 @@ class App:
             "theme": self.config.theme.name,
             "keypress_sound": self.config.keypress_sound.enabled,
             "haptics": self.config.haptics.enabled,
+            "flavor": self.config.flavor_enabled,
         }
 
     def _schedule_post_press_recheck(self, button: Button) -> None:
